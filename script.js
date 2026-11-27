@@ -281,6 +281,15 @@ $('loginForm').addEventListener('submit', async (e) => {
     }
 });
 
+// ===== PERFIL: nome, cargo, equipe e senha =====
+const NIVEIS_TECNICOS = ['Suporte NN', 'Suporte N1', 'Suporte N2', 'Suporte N3', 'Analista de Suporte - N1', 'Analista de Suporte N2'];
+
+function atualizarHeaderUsuario() {
+    if (!userData) return;
+    $('navUserName').textContent = `${userData.nome} ${userData.sobrenome}`;
+    $('navUserRole').textContent = `Equipe ${userData.equipe} • ${userData.nivel}`;
+}
+
 function abrirPerfil() {
     if(!userData) return;
     $('profNome').value = userData.nome;
@@ -288,6 +297,19 @@ function abrirPerfil() {
     $('profNovaSenha').value = '';
     $('profConfirmaSenha').value = '';
     $('msgPerfil').classList.add('hidden');
+
+    // Técnico escolhe cargo/equipe; Coordenação/Gerência/Monitor só visualiza (mudança é feita pelo Dashboard)
+    const travado = !isTecnico(userData);
+    const selNivel = $('profNivel'), selEquipe = $('profEquipe');
+    if (travado || NIVEIS_TECNICOS.indexOf(userData.nivel) === -1) {
+        if (!Array.from(selNivel.options).some(o => o.value === userData.nivel)) {
+            const op = document.createElement('option'); op.value = userData.nivel; op.textContent = userData.nivel; selNivel.appendChild(op);
+        }
+    }
+    selNivel.value = userData.nivel;
+    selEquipe.value = (userData.equipe === 'Anna' || userData.equipe === 'Didi') ? userData.equipe : 'Anna';
+    selNivel.disabled = travado; selEquipe.disabled = travado;
+    $('profCargoAviso').classList.toggle('hidden', !travado);
     showView('profileView');
 }
 
@@ -296,16 +318,39 @@ $('profileForm').addEventListener('submit', async (e) => {
     const novaSenha = $('profNovaSenha').value;
     const confirmaSenha = $('profConfirmaSenha').value;
     if(novaSenha && novaSenha !== confirmaSenha) { showToast('As senhas não conferem!', 'error', 'Erro de Validação'); return; }
-    const payload = { action: 'updateProfile', login: userData.login, nome: $('profNome').value, sobrenome: $('profSobrenome').value, novaSenha: novaSenha || null };
+    const payload = { action: 'updateProfile', login: userData.login, nome: $('profNome').value.trim(), sobrenome: $('profSobrenome').value.trim(), novaSenha: novaSenha || null };
+    if (isTecnico(userData)) { payload.nivel = $('profNivel').value; payload.equipe = $('profEquipe').value; }
     const r = await fetchAPI(payload, 'btnSalvarPerfil', 'btnSalvarPerfilTexto', 'msgPerfil', '<i class="fa-solid fa-check mr-2"></i> Salvar Alterações');
     if(r && r.success) {
-        showToast('Perfil atualizado com sucesso!', 'success', 'Salvo');
-        userData.nome = payload.nome; userData.sobrenome = payload.sobrenome;
+        // usa o usuário devolvido pelo servidor (fonte da verdade)
+        const u = r.user || { nome: payload.nome, sobrenome: payload.sobrenome, nivel: userData.nivel, equipe: userData.equipe };
+        const mudouCargo = u.nivel !== userData.nivel || u.equipe !== userData.equipe;
+        userData = Object.assign({}, userData, u);
         localStorage.setItem('usuarioAtivo', JSON.stringify(userData));
-        $('navUserName').textContent = `${userData.nome} ${userData.sobrenome}`;
+        atualizarHeaderUsuario();
+        preencherSelectShare();
+        const nRec = Number(r.recalculados) || 0, nIgn = Number(r.ignorados) || 0;
+        showToast(mudouCargo
+            ? `Cargo/equipe atualizados. ${nRec} lançamento(s) recalculado(s)${nIgn ? `; ${nIgn} em projeto fechado foram mantidos` : ''}.`
+            : 'Perfil atualizado com sucesso!', 'success', 'Salvo');
+        if (mudouCargo) { lastSig = ''; atualizarDados(); }   // traz os lançamentos já recalculados
         if(novaSenha) { $('profNovaSenha').value = ''; $('profConfirmaSenha').value = ''; }
     }
 });
+
+// Reflete no aparelho mudanças feitas pela Coordenação/Gerência no Dashboard (ou em outro dispositivo)
+function sincronizarUsuario(u) {
+    if (!userData || !u) return;
+    const mudou = ['nome', 'sobrenome', 'nivel', 'equipe'].some(k => String(u[k] == null ? '' : u[k]) !== String(userData[k] == null ? '' : userData[k]));
+    if (!mudou) return;
+    const eraGestao = isGestao();
+    userData = Object.assign({}, userData, u);
+    localStorage.setItem('usuarioAtivo', JSON.stringify(userData));
+    // se virou (ou deixou de ser) gestão/monitor, a tela inteira muda: recarrega
+    if (RX_GESTAO.test(userData.nivel || '') !== eraGestao || isMonitor(userData)) { window.location.reload(); return; }
+    atualizarHeaderUsuario();
+    showToast('Seu perfil foi atualizado pela Coordenação/Gerência.', 'info', 'Perfil atualizado');
+}
 
 // ===== RECUPERAR SENHA =====
 let recupLoginSelecionado = null;
@@ -455,8 +500,7 @@ function paresProjetos() {
 }
 
 function initApp() {
-    $('navUserName').textContent = `${userData.nome} ${userData.sobrenome}`;
-    $('navUserRole').textContent = `Equipe ${userData.equipe} • ${userData.nivel}`;
+    atualizarHeaderUsuario();
     aplicarPerfil();
     garantirAbas();
     abaProjetos = 'ATIVOS';
@@ -526,10 +570,13 @@ async function atualizarDados() {
 
 async function executarAtualizacao() {
     try {
-        const [trips, shared] = await Promise.all([
+        const [trips, shared, me] = await Promise.all([
             buscarTrips(),
-            isGestao() ? Promise.resolve(null) : postAPI({ action: 'getSharedTrips', login: userData.login })
+            isGestao() ? Promise.resolve(null) : postAPI({ action: 'getSharedTrips', login: userData.login }),
+            isGestao() ? Promise.resolve(null) : postAPI({ action: 'getUser', login: userData.login })
         ]);
+        if (!userData) return;
+        if (me && me.success) sincronizarUsuario(me.user);
         if (!userData) return;
         if (trips) aplicarTrips(trips);
         else if (!jaCarregou && allTrips.length === 0) $('level1Projects').innerHTML = '<div class="col-span-full text-center text-amber-600 py-10"><i class="fa-solid fa-wifi mr-1"></i> Não foi possível carregar. Tentando novamente...</div>';
