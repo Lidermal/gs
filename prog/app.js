@@ -1,11 +1,12 @@
 /* ═══════════ Gerador de Termos · DTI Grupo Claudino ═══════════ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbyv6rztF_a5ePHzRhzCMJDawDOHhF-le_3MgvoeMY2WUGjVRQBPmt2cSuV6Mp71MGnpUQ/exec';
+const LOGO_FORCADA = '';            // opcional: 'logo.png' ou URL completa
 const MAX_EQ = 4;
-const KEY_USER = 'prog_user';
-const KEY_LAST = 'prog_last_login';
+const KEY_USER = 'prog_user', KEY_LAST = 'prog_last_login', KEY_LOGO = 'prog_logo';
 
 let usuario = null, termos = [], tipoAtual = 'voke', vistaAtual = 'todos';
 let sortCampo = 'criadoEm', sortDir = -1, selecionados = new Set(), lixeira = null, undoTimer = null, recAlvo = null;
+let logoResolvida = null;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
@@ -19,26 +20,39 @@ function isGestao(n){ return n==='Coordenação GS'||n==='Gerência GS'; }
 function podeGerir(t){ return (t.loginTecnico && t.loginTecnico===usuario.login) || isGestao(usuario.nivel); }
 function achar(id){ return termos.find(t=>t.idTermo===id); }
 
-/* ─────────── LOGO (raiz do viagens-gs, qualquer estrutura) ─────────── */
+/* ─────────── LOGO ─────────── */
 const LOGO_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Cpath d='M16 18h32v8H37v22h-10V26H16z' fill='%233b82f6'/%3E%3Ccircle cx='47' cy='45' r='5' fill='%2306b6d4'/%3E%3C/svg%3E";
+
+function logoCandidatos(){
+  const base = location.pathname.replace(/[^/]*$/, '');
+  const nomes = ['logo.png','Logo.png','logo.PNG','logo.svg','logo.jpg','logo.jpeg','logo.webp','favicon.png'];
+  const pastas = ['', base, './', '/', '../', 'prog/', '/prog/', '../prog/', 'assets/', 'img/', 'images/', '/assets/'];
+  const out = [];
+  if (LOGO_FORCADA) out.push(LOGO_FORCADA);
+  pastas.forEach(p => nomes.forEach(n => { const u = p + n; if (!out.includes(u)) out.push(u); }));
+  return out;
+}
 function aplicarLogo(url){
-  document.querySelectorAll('[data-logo]').forEach(img => { img.src = url; img.onerror = () => { img.onerror=null; img.src = LOGO_SVG; }; });
+  logoResolvida = url;
+  document.querySelectorAll('[data-logo]').forEach(img => { img.onerror = () => { img.onerror = null; img.src = LOGO_SVG; }; img.src = url; });
   const fav = $('favicon'); if (fav) fav.href = url;
 }
+function logoLocal(){ try { return localStorage.getItem(KEY_LOGO) || ''; } catch(e){ return ''; } }
+
 function resolverLogo(){
-  const base = location.pathname.replace(/[^/]*$/, '');
-  const cands = ['../logo.png', base+'../logo.png', '/logo.png', 'logo.png', base+'logo.png', '../Logo.png', '/Logo.png', '../assets/logo.png', '../img/logo.png'];
-  const vistos = new Set();
+  const enviada = logoLocal();
+  if (enviada) { aplicarLogo(enviada); return Promise.resolve(enviada); }
+  const cands = logoCandidatos();
   return new Promise(resolve => {
     let i = 0;
     const tentar = () => {
-      while (i < cands.length && vistos.has(cands[i])) i++;
-      if (i >= cands.length) { aplicarLogo(LOGO_SVG); return resolve(null); }
-      const url = cands[i++]; vistos.add(url);
+      if (i >= cands.length) { aplicarLogo(LOGO_SVG); logoResolvida = null; return resolve(null); }
+      const url = cands[i++];
+      const probe = url + (url.includes('?') ? '&' : '?') + 'v=' + Date.now();
       const im = new Image();
-      im.onload = () => { aplicarLogo(url); resolve(url); };
+      im.onload = () => { if (im.naturalWidth > 1) { aplicarLogo(probe); resolve(url); } else tentar(); };
       im.onerror = tentar;
-      im.src = url;
+      im.src = probe;
     };
     tentar();
   });
@@ -57,50 +71,36 @@ function toast(tipo, titulo, texto){
 }
 function msg(el, tipo, texto){ el.className = 'msg ' + tipo; el.textContent = texto; el.hidden = !texto; }
 
-/* ─────────── API (erros reais na tela) ─────────── */
+/* ─────────── API ─────────── */
 async function api(action, dados = {}){
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 30000);
   let resp;
   try {
-    resp = await fetch(API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action, ...dados }),
-      signal: ctrl.signal, redirect: 'follow'
-    });
+    resp = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({ action, ...dados }), signal: ctrl.signal, redirect:'follow' });
   } catch (e) {
     clearTimeout(timer);
-    throw new Error(e.name === 'AbortError'
-      ? 'O servidor não respondeu em 30s. Verifique a URL /exec da implantação.'
-      : 'Sem conexão com o Apps Script. Verifique a internet e se a implantação está publicada.');
+    throw new Error(e.name === 'AbortError' ? 'O servidor não respondeu em 30s.' : 'Sem conexão com o Apps Script.');
   }
   clearTimeout(timer);
   const texto = await resp.text();
   try { return JSON.parse(texto); }
   catch (_) {
     if (/accounts\.google|ServiceLogin|<html/i.test(texto))
-      throw new Error('A implantação devolveu a tela de login do Google. Em Implantar → Gerenciar implantações → Editar, deixe "Quem pode acessar" = Qualquer pessoa e publique uma Nova versão.');
+      throw new Error('A implantação devolveu a tela de login do Google. Deixe "Quem pode acessar" = Qualquer pessoa e publique uma Nova versão.');
     throw new Error('Resposta inválida do servidor (HTTP ' + resp.status + ').');
   }
 }
 
-/* ─────────── DIAGNÓSTICO ─────────── */
 async function testarConexao(){
-  const box = $('diagBox');
-  box.hidden = false;
-  box.innerHTML = '<b>Testando…</b>';
+  const box = $('diagBox'); box.hidden = false; box.innerHTML = '<b>Testando…</b>';
   try {
     const r = await api('ping');
     if (!r.success) throw new Error(r.message || 'Falha');
-    if (!r.versao) {
-      box.innerHTML = `<span class="bad">✗ Apps Script DESATUALIZADO</span><br>A ação <b>ping</b> não existe nesta implantação.<br>Publique uma <b>Nova versão</b> com o Code.gs novo.`;
-      return;
-    }
     const abas = r.abas || {};
     const linhas = Object.keys(abas).map(k => `${abas[k] === null ? '<span class="bad">✗</span>' : '<span class="ok">✓</span>'} ${k}: <b>${abas[k] === null ? 'ausente' : abas[k]}</b>`).join('<br>');
-    box.innerHTML = `<span class="ok">✓ Conectado</span> · versão <b>${esc(r.versao)}</b><br>Planilha: <b>${esc(r.planilha)}</b><br>${linhas}`;
-    toast('ok', 'Banco conectado', 'Versão ' + r.versao + ' · Termos: ' + (abas.Termos ?? 0) + ' registro(s).');
+    box.innerHTML = `<span class="ok">✓ Conectado</span> · versão <b>${esc(r.versao || 'antiga')}</b><br>Planilha: <b>${esc(r.planilha)}</b><br>${linhas}<br>Logo: <b>${logoResolvida ? esc(logoResolvida) : 'ícone provisório'}</b>`;
+    toast('ok', 'Banco conectado', 'Termos: ' + (abas.Termos ?? 0) + ' registro(s).');
   } catch (e) {
     box.innerHTML = `<span class="bad">✗ ${esc(e.message)}</span>`;
     toast('err', 'Falha na conexão', e.message);
@@ -110,82 +110,70 @@ async function testarConexao(){
 /* ─────────── AUTH ─────────── */
 function trocarAuth(qual){
   const login = qual === 'login';
-  $('loginSection').hidden = !login;
-  $('registerSection').hidden = login;
-  msg($('loginMsg'), 'err', ''); msg($('regMsg'), 'err', '');
+  $('loginSection').hidden = !login; $('registerSection').hidden = login;
+  msg($('loginMsg'),'err',''); msg($('regMsg'),'err','');
   setTimeout(() => (login ? $('loginUser') : $('regNome')).focus(), 60);
 }
 
 async function fazerLogin(ev){
   ev.preventDefault();
-  const login = $('loginUser').value.trim().toLowerCase();
-  const senha = $('loginSenha').value;
-  if (!login || !senha) { msg($('loginMsg'), 'err', 'Informe login e senha.'); return; }
+  const login = $('loginUser').value.trim().toLowerCase(), senha = $('loginSenha').value;
+  if (!login || !senha) { msg($('loginMsg'),'err','Informe login e senha.'); return; }
   const btn = $('btnLogin'); btn.disabled = true;
   $('loginText').innerHTML = '<span class="spin"></span> Autenticando…';
-  msg($('loginMsg'), 'err', '');
+  msg($('loginMsg'),'err','');
   try {
     const r = await api('login', { login, senha });
-    if (!r.success) { msg($('loginMsg'), 'err', r.message || 'Credenciais incorretas.'); return; }
+    if (!r.success) { msg($('loginMsg'),'err', r.message || 'Credenciais incorretas.'); return; }
     usuario = r.user;
     localStorage.setItem(KEY_USER, JSON.stringify(usuario));
     localStorage.setItem(KEY_LAST, login);
     $('loginSenha').value = '';
     toast('ok', 'Bem-vindo, ' + usuario.nome + '!', 'Sessão iniciada com ' + usuario.nivel + '.');
     entrar();
-  } catch (e) {
-    msg($('loginMsg'), 'err', e.message);
-  } finally {
-    btn.disabled = false;
-    $('loginText').innerHTML = 'Entrar <i class="fa-solid fa-arrow-right-to-bracket"></i>';
-  }
+  } catch (e) { msg($('loginMsg'),'err', e.message); }
+  finally { btn.disabled = false; $('loginText').innerHTML = 'Entrar <i class="fa-solid fa-arrow-right-to-bracket"></i>'; }
 }
 
 async function fazerCadastro(ev){
   ev.preventDefault();
   const nome = $('regNome').value.trim(), sobrenome = $('regSobrenome').value.trim();
   const equipe = $('regEquipe').value, nivel = $('regNivel').value, senha = $('regSenha').value;
-  if (!nome || !sobrenome) { msg($('regMsg'), 'err', 'Informe nome e sobrenome.'); return; }
-  if (!equipe) { msg($('regMsg'), 'err', 'Selecione a equipe (Anna ou Didi).'); return; }
-  if (!nivel) { msg($('regMsg'), 'err', 'Selecione o cargo / nível.'); return; }
-  if (senha.length < 4) { msg($('regMsg'), 'err', 'A senha precisa de pelo menos 4 caracteres.'); return; }
+  if (!nome || !sobrenome) { msg($('regMsg'),'err','Informe nome e sobrenome.'); return; }
+  if (!equipe) { msg($('regMsg'),'err','Selecione a equipe.'); return; }
+  if (!nivel) { msg($('regMsg'),'err','Selecione o cargo / nível.'); return; }
+  if (senha.length < 4) { msg($('regMsg'),'err','A senha precisa de pelo menos 4 caracteres.'); return; }
   const btn = $('btnRegister'); btn.disabled = true;
   $('regText').innerHTML = '<span class="spin"></span> Cadastrando…';
-  msg($('regMsg'), 'err', '');
+  msg($('regMsg'),'err','');
   try {
     const r = await api('register', { nome, sobrenome, equipe, nivel, senha });
-    if (!r.success) { msg($('regMsg'), 'err', r.message); return; }
-    msg($('regMsg'), 'ok', 'Cadastro realizado! Seu login é ' + r.login);
-    toast('ok', 'Conta criada', 'Use o login ' + r.login + ' para entrar.');
+    if (!r.success) { msg($('regMsg'),'err', r.message); return; }
+    msg($('regMsg'),'ok','Cadastro realizado! Seu login é ' + r.login);
+    toast('ok','Conta criada','Use o login ' + r.login + ' para entrar.');
     $('regSenha').value = '';
     setTimeout(() => { trocarAuth('login'); $('loginUser').value = r.login; $('loginSenha').focus(); }, 900);
-  } catch (e) {
-    msg($('regMsg'), 'err', e.message);
-  } finally {
-    btn.disabled = false;
-    $('regText').innerHTML = '<i class="fa-solid fa-id-card"></i> Cadastrar';
-  }
+  } catch (e) { msg($('regMsg'),'err', e.message); }
+  finally { btn.disabled = false; $('regText').innerHTML = '<i class="fa-solid fa-id-card"></i> Cadastrar'; }
 }
 
 function entrar(){
-  $('authView').hidden = true;
-  $('topbar').hidden = false;
-  $('app').hidden = false;
+  $('authView').hidden = true; $('topbar').hidden = false; $('app').hidden = false;
   $('tbNome').textContent = usuario.nome + ' ' + usuario.sobrenome;
   $('tbNivel').textContent = usuario.nivel;
-  irPainel();
-  carregarTermos(true);
+  irPainel(); carregarTermos(true); verificarModelos();
 }
 
 function logout(silencioso){
   localStorage.removeItem(KEY_USER);
   usuario = null; termos = []; selecionados.clear();
   fecharDrawer(); esconderUndo();
-  $('topbar').hidden = true; $('app').hidden = true; $('bannerDeploy').hidden = true;
+  $('topbar').hidden = true; $('app').hidden = true;
+  $('bannerDeploy').hidden = true; $('bannerModelo').hidden = true;
   $('authView').hidden = false;
   $('loginUser').value = localStorage.getItem(KEY_LAST) || '';
   trocarAuth('login');
-  if (!silencioso) toast('info', 'Sessão encerrada', 'Até a próxima!');
+  if (!silencioso) toast('info','Sessão encerrada','Até a próxima!');
 }
 
 async function restaurarSessao(){
@@ -202,7 +190,7 @@ async function restaurarSessao(){
   } catch (_) { localStorage.removeItem(KEY_USER); }
 }
 
-/* ─────────── RECUPERAR SENHA ─────────── */
+/* ─────────── RECUPERAR ─────────── */
 function abrirRecuperar(){ $('recOverlay').classList.add('on'); voltarRecBusca(); $('recBusca').value=''; $('recLista').innerHTML=''; setTimeout(()=>$('recBusca').focus(),80); }
 function fecharRecuperar(){ $('recOverlay').classList.remove('on'); }
 function voltarRecBusca(){ $('recStep1').hidden=false; $('recStep2').hidden=true; recAlvo=null; }
@@ -224,8 +212,7 @@ function buscarUsuariosRec(){
 function escolherRec(login, nome){
   recAlvo = login;
   $('recNome').textContent = nome; $('recLogin').textContent = login;
-  $('recSenha').value = ''; $('recSenha2').value = '';
-  msg($('recMsg'), 'err', '');
+  $('recSenha').value=''; $('recSenha2').value=''; msg($('recMsg'),'err','');
   $('recStep1').hidden = true; $('recStep2').hidden = false;
   setTimeout(()=>$('recSenha').focus(),60);
 }
@@ -258,17 +245,20 @@ async function carregarTermos(silencioso){
     selecionados.clear();
     preencherTecnicos(); renderPainel(); renderChips();
     if (!$('viewHist').hidden) renderTabela();
-    if (!silencioso) toast('ok','Base sincronizada', termos.length + ' termo(s) carregado(s).');
-  } catch (e) {
-    if (!silencioso) toast('err','Falha ao carregar', e.message);
-  }
+    if (!silencioso) toast('ok','Base sincronizada', termos.length + ' termo(s).');
+  } catch (e) { if (!silencioso) toast('err','Falha ao carregar', e.message); }
 }
 
 /* ─────────── NAVEGAÇÃO ─────────── */
-function ver(id){ ['viewPainel','viewForm','viewHist'].forEach(v => $(v).hidden = (v !== id)); window.scrollTo({top:0,behavior:'smooth'}); }
-function navOn(id){ $('navPainel').classList.toggle('on', id==='viewPainel'); $('navHist').classList.toggle('on', id==='viewHist'); }
+function ver(id){ ['viewPainel','viewForm','viewHist','viewArquivos'].forEach(v => $(v).hidden = (v !== id)); window.scrollTo({top:0,behavior:'smooth'}); }
+function navOn(id){
+  $('navPainel').classList.toggle('on', id==='viewPainel');
+  $('navHist').classList.toggle('on', id==='viewHist');
+  $('navArq').classList.toggle('on', id==='viewArquivos');
+}
 function irPainel(){ ver('viewPainel'); navOn('viewPainel'); renderPainel(); }
 function irHistorico(){ ver('viewHist'); navOn('viewHist'); renderTabela(); }
+function irArquivos(){ ver('viewArquivos'); navOn('viewArquivos'); renderArquivos(); }
 
 /* ─────────── PAINEL ─────────── */
 function renderPainel(){
@@ -290,7 +280,7 @@ function renderPainel(){
         <button class="ib ib-p" title="Imprimir" onclick="imprimirPorId('${esc(t.idTermo)}')"><i class="fa-solid fa-print"></i></button>
       </div>
     </div>`).join('')
-    : '<p class="empty"><i class="fa-solid fa-folder-open"></i>Nenhum termo na base ainda. Gere o primeiro acima.</p>';
+    : '<p class="empty"><i class="fa-solid fa-folder-open"></i>Nenhum termo na base ainda.</p>';
 }
 
 /* ─────────── FORMULÁRIO ─────────── */
@@ -339,8 +329,7 @@ function addEq(d){
     div.querySelector('.eq-inv').value = d.inv || '';
     div.querySelector('.eq-serie').value = d.serie || '';
   }
-  wrap.appendChild(div);
-  renumerar();
+  wrap.appendChild(div); renumerar();
 }
 function renumerar(){
   const cards = [...document.querySelectorAll('#eqWrap [data-eq]')];
@@ -353,10 +342,7 @@ function renumerar(){
 }
 function coletar(){
   let ok = true;
-  ['fChamado','fColab','fLoja'].forEach(id => {
-    const el = $(id);
-    if (!el.value.trim()) { el.parentElement.classList.add('invalid'); ok = false; }
-  });
+  ['fChamado','fColab','fLoja'].forEach(id => { const el=$(id); if(!el.value.trim()){ el.parentElement.classList.add('invalid'); ok=false; } });
   const equips = [];
   document.querySelectorAll('#eqWrap [data-eq]').forEach(card => {
     const o = {};
@@ -369,26 +355,23 @@ function coletar(){
   });
   if (!equips.length) { toast('err','Atenção','Adicione ao menos 1 equipamento.'); return null; }
   if (!ok) { toast('err','Campos obrigatórios','Preencha os campos destacados em vermelho.'); return null; }
-  return { id: $('fChamado').value.trim(), colaborador: $('fColab').value.trim(), loja: $('fLoja').value.trim().toUpperCase(), tipo: tipoAtual, equipamentos: equips };
+  return { id:$('fChamado').value.trim(), colaborador:$('fColab').value.trim(), loja:$('fLoja').value.trim().toUpperCase(), tipo:tipoAtual, equipamentos:equips };
 }
 function checarInv(inp){
-  const v = inp.value.trim().toLowerCase();
-  if (!v) return;
+  const v = inp.value.trim().toLowerCase(); if (!v) return;
   const outros = [...document.querySelectorAll('#eqWrap .eq-inv')].filter(i => i !== inp && i.value.trim().toLowerCase() === v);
   if (outros.length) { inp.parentElement.classList.add('invalid'); toast('warn','Inventário repetido','Este inventário já está em outro item do formulário.'); return; }
   const dup = termos.find(t => t.idTermo !== $('editId').value && t.equipamentos.some(e => String(e.inv).trim().toLowerCase() === v));
-  if (dup) toast('warn','Inventário já registrado', `Consta no chamado #${dup.id}, gerado por ${dup.tecnico || '—'} em ${dh(dup.criadoEm)}.`);
+  if (dup) toast('warn','Inventário já registrado', `Consta no chamado #${dup.id}, por ${dup.tecnico || '—'} em ${dh(dup.criadoEm)}.`);
 }
 function checarChamado(){
-  const v = $('fChamado').value.trim();
-  if (!v) return;
+  const v = $('fChamado').value.trim(); if (!v) return;
   const n = termos.filter(t => t.id === v && t.idTermo !== $('editId').value).length;
-  if (n) toast('info','Chamado já usado', `${n} termo(s) já existem para #${v}. Normal quando o chamado entrega vários equipamentos.`);
+  if (n) toast('info','Chamado já usado', `${n} termo(s) já existem para #${v}.`);
 }
 async function salvar(ev){
   ev.preventDefault();
-  const dados = coletar();
-  if (!dados) return;
+  const dados = coletar(); if (!dados) return;
   const idTermo = $('editId').value;
   const btn = $('btnSalvar'), orig = $('salvarText').innerHTML;
   btn.disabled = true; $('salvarText').innerHTML = '<span class="spin"></span> Salvando…';
@@ -421,14 +404,8 @@ const VISTAS = [
   { id:'imv', rot:'IMV', ic:'fa-building' },
   { id:'legado', rot:'Legado migrado', ic:'fa-box-archive' }
 ];
-function renderChips(){
-  $('chips').innerHTML = VISTAS.map(v => `<button class="chip ${vistaAtual===v.id?'on':''}" onclick="aplicarVista('${v.id}')"><i class="fa-solid ${v.ic}"></i> ${v.rot}</button>`).join('');
-}
-function aplicarVista(id){
-  vistaAtual = id; renderChips();
-  $('fTipo').value = (id==='voke'||id==='imv') ? id : '';
-  renderTabela();
-}
+function renderChips(){ $('chips').innerHTML = VISTAS.map(v => `<button class="chip ${vistaAtual===v.id?'on':''}" onclick="aplicarVista('${v.id}')"><i class="fa-solid ${v.ic}"></i> ${v.rot}</button>`).join(''); }
+function aplicarVista(id){ vistaAtual = id; renderChips(); $('fTipo').value = (id==='voke'||id==='imv') ? id : ''; renderTabela(); }
 function preencherTecnicos(){
   const sel = $('fTec'), atual = sel.value;
   const nomes = [...new Set(termos.map(t=>t.tecnico).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
@@ -458,10 +435,10 @@ function filtrar(){
     return true;
   });
   lista.sort((a,b) => {
-    let x = a[sortCampo], y = b[sortCampo];
-    if (sortCampo === 'id') { const nx=+x, ny=+y; if(!isNaN(nx)&&!isNaN(ny)){x=nx;y=ny;} }
-    x = typeof x === 'number' ? x : norm(x); y = typeof y === 'number' ? y : norm(y);
-    return (x < y ? -1 : x > y ? 1 : 0) * sortDir;
+    let x=a[sortCampo], y=b[sortCampo];
+    if (sortCampo==='id'){ const nx=+x, ny=+y; if(!isNaN(nx)&&!isNaN(ny)){x=nx;y=ny;} }
+    x = typeof x==='number'?x:norm(x); y = typeof y==='number'?y:norm(y);
+    return (x<y?-1:x>y?1:0)*sortDir;
   });
   return lista;
 }
@@ -475,18 +452,12 @@ function ordenarPor(campo){
   });
   renderTabela();
 }
-function limparFiltros(){
-  $('fBusca').value=''; $('fTipo').value=''; $('fTec').value=''; $('fDe').value=''; $('fAte').value='';
-  vistaAtual='todos'; renderChips(); renderTabela();
-}
+function limparFiltros(){ $('fBusca').value=''; $('fTipo').value=''; $('fTec').value=''; $('fDe').value=''; $('fAte').value=''; vistaAtual='todos'; renderChips(); renderTabela(); }
 function renderTabela(){
   const lista = filtrar();
   $('histCount').textContent = lista.length + ' registro(s)';
   const tb = $('tbHist');
-  if (!lista.length) {
-    tb.innerHTML = '<tr><td colspan="9"><p class="empty"><i class="fa-solid fa-magnifying-glass"></i>Nenhum termo encontrado com esses filtros.</p></td></tr>';
-    atualizarBulk(); return;
-  }
+  if (!lista.length) { tb.innerHTML = '<tr><td colspan="9"><p class="empty"><i class="fa-solid fa-magnifying-glass"></i>Nenhum termo encontrado.</p></td></tr>'; atualizarBulk(); return; }
   tb.innerHTML = lista.map(t => {
     const ger = podeGerir(t), sel = selecionados.has(t.idTermo);
     return `<tr class="${sel?'sel':''}">
@@ -497,7 +468,7 @@ function renderTabela(){
       <td><span class="tag ${t.tipo==='imv'?'t-imv':'t-voke'}">${esc(t.tipo.toUpperCase())}</span>${t.origem==='MIGRADO'?' <span class="tag t-mig">LEGADO</span>':''}</td>
       <td>${t.equipamentos.map(e=>`<span class="chip-inv">${esc(e.inv)}</span>`).join('')}</td>
       <td><b>${esc(t.tecnico||'—')}</b><br><small style="color:var(--txt-3);font-size:10.5px">${esc(t.loginTecnico||'')}</small></td>
-      <td style="white-space:nowrap">${dh(t.criadoEm)}${t.atualizadoEm?`<span class="edited" title="Editado em ${dh(t.atualizadoEm)}${t.editadoPor?' por '+esc(t.editadoPor):''}"><i class="fa-solid fa-pen"></i> editado</span>`:''}</td>
+      <td style="white-space:nowrap">${dh(t.criadoEm)}${t.atualizadoEm?`<span class="edited" title="Editado em ${dh(t.atualizadoEm)}"><i class="fa-solid fa-pen"></i> editado</span>`:''}</td>
       <td><div class="acoes">
         <button class="ib ib-v" title="Detalhes" onclick="abrirDrawer('${esc(t.idTermo)}')"><i class="fa-solid fa-eye"></i></button>
         <button class="ib ib-p" title="Imprimir" onclick="imprimirPorId('${esc(t.idTermo)}')"><i class="fa-solid fa-print"></i></button>
@@ -508,17 +479,12 @@ function renderTabela(){
   }).join('');
   atualizarBulk();
 }
-function marcar(id, on){ on ? selecionados.add(id) : selecionados.delete(id); renderTabela(); }
-function marcarTodos(on){
-  selecionados.clear();
-  if (on) filtrar().forEach(t => { if (podeGerir(t)) selecionados.add(t.idTermo); });
-  renderTabela();
-}
+function marcar(id,on){ on ? selecionados.add(id) : selecionados.delete(id); renderTabela(); }
+function marcarTodos(on){ selecionados.clear(); if (on) filtrar().forEach(t => { if (podeGerir(t)) selecionados.add(t.idTermo); }); renderTabela(); }
 function limparSelecao(){ selecionados.clear(); $('chkAll').checked=false; renderTabela(); }
 function atualizarBulk(){
   const n = selecionados.size;
-  $('bulkBar').hidden = n === 0;
-  $('bulkCount').textContent = n;
+  $('bulkBar').hidden = n === 0; $('bulkCount').textContent = n;
   const vis = filtrar().filter(podeGerir);
   $('chkAll').checked = vis.length > 0 && vis.every(t => selecionados.has(t.idTermo));
 }
@@ -535,19 +501,15 @@ async function excluirLote(ids){
     const removidos = r.removidos || ids.map(achar).filter(Boolean);
     termos = termos.filter(t => !ids.includes(t.idTermo));
     ids.forEach(i => selecionados.delete(i));
-    fecharDrawer(); renderPainel(); renderTabela();
-    mostrarUndo(removidos);
+    fecharDrawer(); renderPainel(); renderTabela(); mostrarUndo(removidos);
   } catch (e) { toast('err','Falha ao excluir', e.message); }
 }
-function mostrarUndo(removidos){
-  if (!removidos.length) return;
-  lixeira = removidos;
-  $('undoTxt').textContent = removidos.length === 1
-    ? `Termo #${removidos[0].id} excluído.`
-    : `${removidos.length} termos excluídos.`;
+function mostrarUndo(rem){
+  if (!rem.length) return;
+  lixeira = rem;
+  $('undoTxt').textContent = rem.length === 1 ? `Termo #${rem[0].id} excluído.` : `${rem.length} termos excluídos.`;
   $('undoBar').hidden = false;
-  clearTimeout(undoTimer);
-  undoTimer = setTimeout(esconderUndo, 12000);
+  clearTimeout(undoTimer); undoTimer = setTimeout(esconderUndo, 12000);
 }
 function esconderUndo(){ $('undoBar').hidden = true; lixeira = null; clearTimeout(undoTimer); }
 async function desfazerExclusao(){
@@ -581,24 +543,91 @@ function abrirDrawer(id){
       ${t.atualizadoEm?`<div><i class="fa-solid fa-pen"></i> <b>Última edição:</b> ${dh(t.atualizadoEm)}${t.editadoPor?' por '+esc(t.editadoPor):''}</div>`:''}
       <div class="id"><i class="fa-solid fa-fingerprint"></i> ${esc(t.idTermo)}</div>
     </div>
-    <div class="k" style="font-size:9.5px;font-weight:900;letter-spacing:.9px;text-transform:uppercase;color:var(--txt-3);margin-bottom:6px">Equipamentos (${t.equipamentos.length})</div>
+    <div style="font-size:9.5px;font-weight:900;letter-spacing:.9px;text-transform:uppercase;color:var(--txt-3);margin-bottom:6px">Equipamentos (${t.equipamentos.length})</div>
     <table class="dr-eq"><thead><tr><th>#</th><th>Descrição</th><th>Marca</th><th>Inventário</th><th>Série</th></tr></thead>
       <tbody>${t.equipamentos.map((e,i)=>`<tr><td style="color:var(--txt-3)">${i+1}</td><td><b>${esc(e.desc)}</b></td><td>${esc(e.marca)}</td><td class="mono">${esc(e.inv)}</td><td class="mono">${esc(e.serie)}</td></tr>`).join('')}</tbody></table>`;
   $('drPrint').onclick = () => imprimirTermo(t);
-  $('drEdit').hidden = !ger;
-  $('drExc').hidden = !ger;
+  $('drView').onclick = () => visualizarTermo(t);
+  $('drEdit').hidden = !ger; $('drExc').hidden = !ger;
   $('drEdit').onclick = () => { fecharDrawer(); abrirForm(t.tipo, t.idTermo); };
   $('drExc').onclick = () => excluirUm(t.idTermo);
-  $('drawer').classList.add('on'); $('scrim').classList.add('on');
-  $('drawer').setAttribute('aria-hidden','false');
+  $('drawer').classList.add('on'); $('scrim').classList.add('on'); $('drawer').setAttribute('aria-hidden','false');
 }
 function fecharDrawer(){ $('drawer').classList.remove('on'); $('scrim').classList.remove('on'); $('drawer').setAttribute('aria-hidden','true'); }
 
-/* ─────────── IMPRESSÃO / CSV ─────────── */
+/* ─────────── IMPRESSÃO ─────────── */
 function imprimirPorId(id){ const t = achar(id); if (t) imprimirTermo(t); }
-if (typeof window.imprimirTermo !== 'function') {
-  window.imprimirTermo = () => toast('err','Modelo ausente','O arquivo termo-print.js não foi carregado.');
+
+/* ─────────── ARQUIVOS ─────────── */
+async function verificarModelos(){
+  const v = await window.TermosModelos.resolver('voke');
+  const i = await window.TermosModelos.resolver('imv');
+  $('bannerModelo').hidden = !!(v && i);
 }
+async function renderArquivos(){
+  $('logoStatus').innerHTML = logoLocal()
+    ? '<span class="st-ok">enviada pelo painel</span>'
+    : (logoResolvida ? '<span class="st-ok">' + esc(logoResolvida) + '</span>' : '<span class="st-bad">não encontrada — usando ícone provisório</span>');
+  for (const tipo of ['voke','imv']) {
+    const el = $(tipo + 'Status');
+    el.textContent = 'procurando…';
+    const r = await window.TermosModelos.resolver(tipo);
+    el.innerHTML = r
+      ? `<span class="st-ok">${r.origem === 'local' ? 'enviado pelo painel' : esc(r.url)}</span>`
+      : '<span class="st-bad">não encontrado</span>';
+  }
+}
+function enviarLogo(input){
+  const f = input.files && input.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try { localStorage.setItem(KEY_LOGO, rd.result); } catch(e){ toast('err','Arquivo grande','Use uma imagem menor que 1 MB.'); return; }
+    aplicarLogo(rd.result); renderArquivos();
+    toast('ok','Logo aplicada','A imagem da TI já aparece no login, no topo e no favicon.');
+  };
+  rd.readAsDataURL(f); input.value = '';
+}
+function limparLogo(){ try { localStorage.removeItem(KEY_LOGO); } catch(e){} resolverLogo().then(renderArquivos); toast('info','Logo automática','Voltou a procurar o arquivo no servidor.'); }
+
+function enviarModelo(tipo, input){
+  const f = input.files && input.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    const r = window.TermosModelos.salvar(tipo, String(rd.result));
+    if (!r.ok) { toast('err','Arquivo inválido', r.message); return; }
+    toast('ok','Modelo carregado', (tipo==='imv'?'IMV':'Voke') + ' pronto para imprimir (' + Math.round(r.bytes/1024) + ' KB).');
+    renderArquivos(); verificarModelos();
+  };
+  rd.readAsText(f, 'utf-8'); input.value = '';
+}
+function limparModelo(tipo){ window.TermosModelos.limpar(tipo); renderArquivos(); verificarModelos(); toast('info','Modelo removido','Voltou a procurar o arquivo no servidor.'); }
+
+function verExemplo(tipo){
+  visualizarTermo({
+    idTermo:'EXEMPLO', id:'998059', colaborador:'COLABORADOR DE EXEMPLO', loja:'GPM', tipo,
+    tecnico: usuario ? usuario.nome + ' ' + usuario.sobrenome : 'DTI', loginTecnico:'',
+    criadoEm:new Date().toISOString(), atualizadoEm:'', editadoPor:'', origem:'SISTEMA',
+    equipamentos:[
+      { desc:'NOTEBOOK LENOVO THINKPAD E14 GEN 6', marca:'LENOVO', inv:'046428', serie:'PE0FDJYV' },
+      { desc:'MONITOR LENOVO THINKVISION 23,8"', marca:'LENOVO', inv:'046418', serie:'VAG69387' },
+      { desc:'DESKTOP LENOVO M75s GEN 2', marca:'LENOVO', inv:'046506', serie:'PE0BF32L' },
+      { desc:'MONITOR DELL P2222H 22"', marca:'DELL', inv:'036480', serie:'39T-0C8L-A01' }
+    ]
+  });
+}
+
+async function diagnosticarArquivos(){
+  const box = $('arqDiag');
+  box.innerHTML = '<p class="empty"><i class="fa-solid fa-spinner fa-spin"></i>Testando caminhos…</p>';
+  const linhas = [];
+  linhas.push(`<div class="ln"><span class="tp">LOGO</span><span class="u">${logoLocal() ? 'enviada pelo painel' : esc(logoResolvida || 'nenhum caminho respondeu')}</span><span class="r ${logoResolvida||logoLocal()?'ok':'bad'}">${logoResolvida||logoLocal()?'OK':'FALHOU'}</span></div>`);
+  const res = await window.TermosModelos.diagnosticar();
+  res.forEach(r => linhas.push(`<div class="ln"><span class="tp">${r.tipo.toUpperCase()}</span><span class="u">${esc(r.url)}</span><span class="r ${r.ok?'ok':'bad'}">${r.ok?'OK':esc(r.info)}</span></div>`));
+  box.innerHTML = linhas.join('');
+  toast('info','Diagnóstico concluído','Veja abaixo onde cada arquivo foi encontrado.');
+}
+
+/* ─────────── CSV ─────────── */
 function exportarCSV(){
   const lista = filtrar();
   if (!lista.length) { toast('warn','Nada para exportar','Ajuste os filtros.'); return; }
@@ -624,20 +653,12 @@ document.addEventListener('DOMContentLoaded', () => {
   $('termoForm').addEventListener('submit', salvar);
   $('btnAddEq').addEventListener('click', () => addEq());
   $('fChamado').addEventListener('blur', checarChamado);
-  $('eqWrap').addEventListener('click', ev => {
-    const rm = ev.target.closest('[data-rm]');
-    if (rm) { rm.closest('[data-eq]').remove(); renumerar(); }
-  });
+  $('eqWrap').addEventListener('click', ev => { const rm = ev.target.closest('[data-rm]'); if (rm) { rm.closest('[data-eq]').remove(); renumerar(); } });
   $('eqWrap').addEventListener('focusout', ev => { if (ev.target.classList.contains('eq-inv')) checarInv(ev.target); });
-  document.addEventListener('input', ev => {
-    const f = ev.target.closest('.field');
-    if (f) f.classList.remove('invalid');
-  });
+  document.addEventListener('input', ev => { const f = ev.target.closest('.field'); if (f) f.classList.remove('invalid'); });
   $('fBusca').addEventListener('input', renderTabela);
   ['fTipo','fTec','fDe','fAte'].forEach(id => $(id).addEventListener('change', renderTabela));
-  document.addEventListener('keydown', ev => {
-    if (ev.key === 'Escape') { fecharDrawer(); fecharRecuperar(); }
-  });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { fecharDrawer(); fecharRecuperar(); } });
   renderChips();
   restaurarSessao();
   setInterval(() => { if (usuario) carregarTermos(true); }, 60000);
