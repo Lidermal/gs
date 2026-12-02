@@ -1,10 +1,17 @@
-/* ═══ Impressão fiel dos termos originais (pdf2htmlEX) com até 4 equipamentos ═══
-   termo.html / termo1.html são os SEUS arquivos convertidos, copiados sem edição.
-   As linhas 3 e 4 são clonadas dos nós reais da linha 2 em tempo de execução. */
+/* ═══ TERMO PRINT — DTI Grupo Claudino ═══
+   Resolve o modelo original (pdf2htmlEX) em qualquer caminho, aceita upload local,
+   clona as linhas 3 e 4 dos nós reais da linha 2 e imprime/visualiza em A4. */
 (function () {
   'use strict';
-  var ARQ = { voke: 'termo.html', imv: 'termo1.html' };
-  var MAX = 4;
+
+  var LS = { voke: 'prog_modelo_voke', imv: 'prog_modelo_imv' };
+  var NOMES = {
+    voke: ['termo.html', 'termohtml.txt', 'Termo.html'],
+    imv: ['termo1.html', 'termo1html.txt', 'Termo1.html']
+  };
+  var PASTAS = ['', '../', 'prog/', '/prog/', 'modelos/', '/'];
+  var cacheUrl = { voke: null, imv: null };
+
   var INI = '<div class="c x6 y21 w2 h5">';
   var FIM = '<div class="t m0 x5 h7 y23';
 
@@ -34,23 +41,95 @@
     '#pf1.n4 .y29{bottom:98.666667pt;}#pf1.n4 .y2a{bottom:78pt;}#pf1.n4 .y2b{bottom:60pt;}' +
     '#pf1.n4 .y2c{bottom:47.333333pt;}#pf1.n4 .y2d{bottom:34pt;}}' +
     '.barra-termo{position:fixed;top:0;left:0;right:0;height:54px;z-index:99999;background:#0b1220;' +
-    'border-bottom:2px solid #2563eb;display:flex;align-items:center;justify-content:center;gap:14px;' +
+    'border-bottom:2px solid #2563eb;display:flex;align-items:center;justify-content:center;gap:12px;' +
     'padding:0 16px;font-family:"Segoe UI",Tahoma,sans-serif}' +
     '.barra-termo .bt-tag{background:#1a2a47;color:#93c5fd;font-size:10px;font-weight:800;padding:4px 10px;border-radius:99px;letter-spacing:.7px}' +
     '.barra-termo .bt-info{color:#e8eefb;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-    '.barra-termo button{border:0;border-radius:8px;padding:9px 18px;font-size:13px;font-weight:700;cursor:pointer}' +
+    '.barra-termo button{border:0;border-radius:8px;padding:9px 16px;font-size:13px;font-weight:700;cursor:pointer}' +
     '.barra-termo .bt-imp{background:#2563eb;color:#fff}.barra-termo .bt-imp:hover{background:#1d4ed8}' +
     '.barra-termo .bt-fec{background:#26395c;color:#e8eefb}.barra-termo .bt-fec:hover{background:#33476e}' +
     '@media screen{#page-container{top:54px!important}#sidebar{top:54px!important}}' +
     '@media print{.barra-termo{display:none!important}}' +
     '</style>';
 
-  function esc_(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){
-    return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
-  function f_(v){ return '<span style="font-family:Calibri; font-weight:bold; font-style:italic;">' + esc_(v) + '</span>'; }
-  function avisar(t, a, b){ if (typeof window.toast === 'function') window.toast(t, a, b); else if (t === 'err') window.alert(a + '\n' + b); }
+  function esc_(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function f_(v) { return '<span style="font-family:Calibri; font-weight:bold; font-style:italic;">' + esc_(v) + '</span>'; }
+  function avisar(t, a, b) { if (typeof window.toast === 'function') window.toast(t, a, b); else if (t === 'err') window.alert(a + '\n' + b); }
 
-  function injetar(html){
+  function pareceModelo(txt) {
+    if (!txt || txt.length < 400) return false;
+    if (/\{\{DESC1\}\}/.test(txt)) return true;
+    return /pdf2htmlEX/i.test(txt) && /id="pf1"/.test(txt);
+  }
+
+  function candidatos(tipo) {
+    var base = location.pathname.replace(/[^/]*$/, '');
+    var nomes = NOMES[tipo] || NOMES.voke;
+    var pastas = PASTAS.concat([base]);
+    var out = [];
+    pastas.forEach(function (p) {
+      nomes.forEach(function (n) { var u = p + n; if (out.indexOf(u) === -1) out.push(u); });
+    });
+    return out;
+  }
+
+  function local(tipo) { try { return localStorage.getItem(LS[tipo]) || ''; } catch (e) { return ''; } }
+
+  function salvar(tipo, html) {
+    if (!pareceModelo(html)) return { ok: false, message: 'O arquivo não parece ser o termo convertido do PDF (não achei {{DESC1}} nem a marcação pdf2htmlEX).' };
+    try { localStorage.setItem(LS[tipo], html); } catch (e) { return { ok: false, message: 'Arquivo grande demais para salvar neste navegador.' }; }
+    return { ok: true, bytes: html.length };
+  }
+
+  function limpar(tipo) { try { localStorage.removeItem(LS[tipo]); } catch (e) {} cacheUrl[tipo] = null; }
+
+  async function resolver(tipo, forcar) {
+    var l = local(tipo);
+    if (l && pareceModelo(l)) return { html: l, origem: 'local', url: 'enviado pelo painel' };
+    if (!forcar && cacheUrl[tipo]) {
+      try {
+        var rc = await fetch(cacheUrl[tipo], { cache: 'no-cache' });
+        if (rc.ok) { var tc = await rc.text(); if (pareceModelo(tc)) return { html: tc, origem: 'servidor', url: cacheUrl[tipo] }; }
+      } catch (e) {}
+      cacheUrl[tipo] = null;
+    }
+    var lista = candidatos(tipo);
+    for (var i = 0; i < lista.length; i++) {
+      try {
+        var r = await fetch(lista[i], { cache: 'no-cache' });
+        if (!r.ok) continue;
+        var txt = await r.text();
+        if (pareceModelo(txt)) { cacheUrl[tipo] = lista[i]; return { html: txt, origem: 'servidor', url: lista[i] }; }
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  async function diagnosticar() {
+    var res = [];
+    for (var tipo of ['voke', 'imv']) {
+      var l = local(tipo);
+      res.push({ tipo: tipo, url: 'armazenamento local', ok: !!l, info: l ? (l.length + ' caracteres salvos') : 'vazio' });
+      var lista = candidatos(tipo).slice(0, 12);
+      for (var i = 0; i < lista.length; i++) {
+        var ok = false, info = '';
+        try {
+          var r = await fetch(lista[i], { cache: 'no-cache' });
+          if (r.ok) { var t = await r.text(); ok = pareceModelo(t); info = ok ? 'modelo válido' : 'respondeu, mas não é o termo'; }
+          else info = 'HTTP ' + r.status;
+        } catch (e) { info = 'falha de rede'; }
+        res.push({ tipo: tipo, url: lista[i], ok: ok, info: info });
+        if (ok) break;
+      }
+    }
+    return res;
+  }
+
+  function injetar(html) {
     if (html.indexOf('id="linha3"') !== -1) return { html: html, ok: true };
     var i = html.indexOf(INI); if (i < 0) return { html: html, ok: false };
     var j = html.indexOf(FIM, i); if (j < 0) return { html: html, ok: false };
@@ -69,8 +148,8 @@
     return { html: html.slice(0, j) + extra + html.slice(j), ok: true };
   }
 
-  function preencher(html, t, eq){
-    for (var i = 1; i <= MAX; i++) {
+  function preencher(html, t, eq) {
+    for (var i = 1; i <= 4; i++) {
       var e = eq[i - 1] || {};
       html = html
         .replace(new RegExp('\\{\\{DESC' + i + '\\}\\}', 'g'), f_(e.desc))
@@ -84,7 +163,7 @@
       .replace(/\{\{LOJA\}\}/g, esc_(t.loja));
   }
 
-  function barra(doc, t, qtd){
+  function barra(doc, t, qtd) {
     var d = doc.createElement('div');
     d.className = 'barra-termo';
     d.innerHTML = '<span class="bt-tag">' + esc_((t.tipo || 'voke').toUpperCase()) + '</span>' +
@@ -92,57 +171,66 @@
       ' &nbsp;•&nbsp; ' + qtd + ' equipamento' + (qtd === 1 ? '' : 's') + '</span>' +
       '<button class="bt-imp" type="button">Imprimir / Salvar PDF</button>' +
       '<button class="bt-fec" type="button">Fechar</button>';
-    d.querySelector('.bt-imp').onclick = function(){ doc.defaultView.focus(); doc.defaultView.print(); };
-    d.querySelector('.bt-fec').onclick = function(){ doc.defaultView.close(); };
+    d.querySelector('.bt-imp').onclick = function () { doc.defaultView.focus(); doc.defaultView.print(); };
+    d.querySelector('.bt-fec').onclick = function () { doc.defaultView.close(); };
     doc.body.appendChild(d);
   }
 
-  function estado(doc, qtd){
+  function estado(doc, qtd) {
     var pf = doc.getElementById('pf1'), l3 = doc.getElementById('linha3'), l4 = doc.getElementById('linha4');
     if (l3) l3.style.display = qtd >= 3 ? 'block' : 'none';
     if (l4) l4.style.display = qtd >= 4 ? 'block' : 'none';
-    if (pf) { pf.classList.remove('n3','n4'); if (qtd >= 4) pf.classList.add('n4'); else if (qtd === 3) pf.classList.add('n3'); }
-    var pc = doc.querySelector('.pc'); if (pc) pc.classList.add('opened');
+    if (pf) { pf.classList.remove('n3', 'n4'); if (qtd >= 4) pf.classList.add('n4'); else if (qtd === 3) pf.classList.add('n3'); }
+    var pc = doc.querySelector('.pc');
+    if (pc) { pc.classList.add('opened'); pc.style.display = 'block'; }
   }
 
-  async function imprimirTermoFiel(t){
+  async function abrir(t, opts) {
+    opts = opts || {};
     if (!t) return;
-    var eq = (t.equipamentos || (t.equip ? [t.equip] : [])).slice(0, MAX);
+    var tipo = (t.tipo || 'voke').toLowerCase() === 'imv' ? 'imv' : 'voke';
+    var eq = (t.equipamentos || (t.equip ? [t.equip] : [])).slice(0, 4);
     var qtd = eq.length;
-    var arq = ARQ[(t.tipo || 'voke').toLowerCase()] || ARQ.voke;
-    var html;
-    try {
-      var base = location.pathname.replace(/[^/]*$/, '');
-      var r = await fetch(base + arq, { cache: 'no-cache' });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      html = await r.text();
-    } catch (e) {
-      avisar('err', 'Modelo não encontrado', 'Coloque ' + arq + ' (o arquivo original convertido) dentro da pasta prog/.');
+
+    var achado = await resolver(tipo);
+    if (!achado) {
+      avisar('err', 'Modelo não encontrado', 'Abra "Arquivos" no menu e envie o ' + (tipo === 'imv' ? 'termo1.html' : 'termo.html') + ' original.');
+      if (typeof window.irArquivos === 'function') window.irArquivos();
       return;
     }
-    var inj = injetar(html);
+
+    var inj = injetar(achado.html);
     if (!inj.ok && qtd > 2) avisar('warn', 'Modelo incompatível', 'As linhas 3 e 4 não puderam ser geradas; saindo com 2 equipamentos.');
-    html = inj.html;
+    var html = inj.html;
     if (html.indexOf('id="css-4-equip"') === -1) html = html.replace('</head>', CSS + '</head>');
     html = preencher(html, t, eq);
 
     var win = window.open('', '_blank');
-    if (!win) { avisar('warn', 'Pop-up bloqueado', 'Libere os pop-ups deste site para imprimir o termo.'); return; }
+    if (!win) { avisar('warn', 'Pop-up bloqueado', 'Libere os pop-ups deste site para visualizar o termo.'); return; }
     win.document.open(); win.document.write(html); win.document.close();
 
     var pronto = false;
-    function fim(){
+    function fim() {
       if (pronto) return; pronto = true;
       try {
         estado(win.document, qtd);
         if (!win.document.querySelector('.barra-termo')) barra(win.document, t, qtd);
       } catch (e) { return; }
-      setTimeout(function(){ if (!win.closed) { win.focus(); win.print(); } }, 750);
+      if (opts.autoPrint !== false) {
+        setTimeout(function () { if (!win.closed) { win.focus(); win.print(); } }, 700);
+      } else {
+        win.focus();
+      }
     }
     if (win.document.readyState === 'complete') setTimeout(fim, 140);
-    else win.addEventListener('load', function(){ setTimeout(fim, 140); });
+    else win.addEventListener('load', function () { setTimeout(fim, 140); });
     setTimeout(fim, 1600);
   }
 
-  window.imprimirTermo = imprimirTermoFiel;
+  window.TermosModelos = {
+    candidatos: candidatos, local: local, salvar: salvar, limpar: limpar,
+    resolver: resolver, diagnosticar: diagnosticar, pareceModelo: pareceModelo
+  };
+  window.imprimirTermo = function (t) { return abrir(t, { autoPrint: true }); };
+  window.visualizarTermo = function (t) { return abrir(t, { autoPrint: false }); };
 })();
