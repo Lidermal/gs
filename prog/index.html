@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerador de Termos | TI Grupo Claudino</title>
+    <link rel="icon" type="image/png" href="../logo.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-slate-100 min-h-screen font-sans text-slate-800">
+
+    <div id="toastContainer"></div>
+
+    <!-- AUTENTICAÇÃO (mesmas credenciais do viagens-gs) -->
+    <div id="authView" class="flex items-center justify-center min-h-screen bg-slate-900 auth-bg">
+        <div class="bg-white p-8 rounded-xl shadow-2xl w-full max-w-md border-t-4 border-blue-600 relative fade-in">
+            <div class="flex justify-center mb-6">
+                <img src="../logo.png" onerror="this.onerror=null;this.src='/logo.png'" alt="Logo TI" class="h-16 drop-shadow-md">
+            </div>
+            <h2 class="text-xl font-bold text-slate-800 text-center mb-1 uppercase tracking-wider">
+                <i class="fa-solid fa-file-signature text-slate-400 mr-2"></i> Gerador de Termos
+            </h2>
+            <p class="text-center text-xs text-slate-500 mb-6">DTI • Grupo Claudino — use as mesmas credenciais do Portal de Suporte</p>
+            <form id="loginForm" class="space-y-4">
+                <div class="relative mt-1">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400"><i class="fa-solid fa-user"></i></span>
+                    <input type="text" id="loginUser" required placeholder="nome.sobrenome" autocomplete="username"
+                        class="block w-full pl-10 pr-3 py-2.5 border rounded focus:ring-2 focus:ring-blue-500 lowercase bg-slate-50 text-sm">
+                </div>
+                <div class="relative mt-1">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400"><i class="fa-solid fa-key"></i></span>
+                    <input type="password" id="loginSenha" required placeholder="Senha" autocomplete="current-password"
+                        class="block w-full pl-10 pr-3 py-2.5 border rounded focus:ring-2 focus:ring-blue-500 bg-slate-50 text-sm">
+                </div>
+                <button type="submit" id="btnLogin" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded mt-4 shadow-lg shadow-blue-600/30 transition">
+                    <span id="loginText">Acessar <i class="fa-solid fa-arrow-right-to-bracket ml-2"></i></span>
+                </button>
+                <div id="loginMsg" class="text-center text-sm font-medium mt-3 hidden"></div>
+            </form>
+            <div class="mt-5 pt-4 border-t text-center text-xs text-slate-500">
+                Primeiro acesso? <a href="../" class="text-blue-600 hover:text-blue-800 font-semibold underline">Cadastre-se no Portal de Suporte</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- HEADER GLOBAL -->
+    <header id="globalHeader" class="bg-slate-900 border-b border-slate-700 sticky top-0 z-40 hidden">
+        <div class="container mx-auto px-4 h-16 flex justify-between items-center">
+            <div class="flex items-center gap-3 cursor-pointer" onclick="irHome()">
+                <img src="../logo.png" onerror="this.onerror=null;this.src='/logo.png'" alt="Logo" class="h-10 bg-white rounded-md p-1">
+                <h1 class="text-white font-bold hidden sm:block">Gerador de Termos <span class="text-slate-400 font-normal">| DTI</span></h1>
+            </div>
+            <div class="flex items-center gap-3">
+                <span class="hidden sm:flex items-center gap-1 text-[10px] font-bold text-emerald-400 uppercase" title="Dados sincronizados com a planilha central">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Ao vivo
+                </span>
+                <button onclick="irHome()" class="text-slate-300 hover:text-white text-xs font-bold px-2 py-1.5 rounded transition"><i class="fa-solid fa-house mr-1"></i> Painel</button>
+                <button onclick="irHistorico()" class="text-slate-300 hover:text-white text-xs font-bold px-2 py-1.5 rounded transition"><i class="fa-solid fa-clock-rotate-left mr-1"></i> Histórico</button>
+                <div class="text-right hidden md:block">
+                    <p class="text-sm font-medium text-white" id="navUserName"></p>
+                    <p class="text-xs text-slate-400" id="navUserRole"></p>
+                </div>
+                <button onclick="logout()" class="text-slate-400 hover:text-red-400 font-semibold text-sm transition"><i class="fa-solid fa-power-off mr-1"></i> Sair</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- PAINEL / HOME -->
+    <div id="homeView" class="hidden min-h-screen container mx-auto p-4 py-8 fade-in">
+        <div class="mb-8 border-b border-slate-300 pb-4">
+            <h2 class="text-2xl font-bold text-slate-800"><i class="fa-solid fa-gauge-high text-blue-600 mr-2"></i> Painel de Termos</h2>
+            <p class="text-sm text-slate-500 mt-1">Comodatos de equipamentos corporativos — Voke e IMV. Registros salvos na base central da DTI.</p>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <div class="stat-card"><div class="stat-icone bg-blue-100 text-blue-600"><i class="fa-solid fa-file-lines"></i></div><div><p class="stat-valor" id="statTotal">0</p><p class="stat-rotulo">Termos gerados</p></div></div>
+            <div class="stat-card"><div class="stat-icone bg-emerald-100 text-emerald-600"><i class="fa-solid fa-calendar-day"></i></div><div><p class="stat-valor" id="statHoje">0</p><p class="stat-rotulo">Gerados hoje</p></div></div>
+            <div class="stat-card"><div class="stat-icone bg-indigo-100 text-indigo-600"><i class="fa-solid fa-user-check"></i></div><div><p class="stat-valor" id="statMeus">0</p><p class="stat-rotulo">Gerados por mim</p></div></div>
+            <div class="stat-card"><div class="stat-icone bg-amber-100 text-amber-600"><i class="fa-solid fa-store"></i></div><div><p class="stat-valor" id="statLojas">0</p><p class="stat-rotulo">Lojas atendidas</p></div></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-10">
+            <button onclick="abrirForm('voke')" class="acao-card border-blue-200 hover:border-blue-500">
+                <span class="acao-icone bg-blue-600"><i class="fa-solid fa-desktop"></i></span>
+                <span class="text-left"><span class="block font-bold text-slate-800">Termo Comodato — Voke</span><span class="block text-xs text-slate-500 mt-0.5">Gerente / Chefe de Escritório • até 4 equipamentos</span></span>
+            </button>
+            <button onclick="abrirForm('imv')" class="acao-card border-purple-200 hover:border-purple-500">
+                <span class="acao-icone bg-purple-600"><i class="fa-solid fa-building"></i></span>
+                <span class="text-left"><span class="block font-bold text-slate-800">Termo Comodato — IMV</span><span class="block text-xs text-slate-500 mt-0.5">Diretor / Coordenação Geral • até 4 equipamentos</span></span>
+            </button>
+            <button onclick="irHistorico()" class="acao-card border-emerald-200 hover:border-emerald-500">
+                <span class="acao-icone bg-emerald-600"><i class="fa-solid fa-magnifying-glass"></i></span>
+                <span class="text-left"><span class="block font-bold text-slate-800">Histórico / Buscar</span><span class="block text-xs text-slate-500 mt-0.5">Quem gerou, data, hora, inventário e reimpressão</span></span>
+            </button>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm border overflow-hidden">
+            <div class="bg-slate-50 px-5 py-3 border-b flex justify-between items-center">
+                <h3 class="text-sm font-bold text-slate-800 uppercase"><i class="fa-solid fa-bolt text-amber-500 mr-2"></i> Últimos termos</h3>
+                <button onclick="irHistorico()" class="text-xs font-bold text-blue-600 hover:text-blue-800">Ver todos <i class="fa-solid fa-arrow-right ml-1"></i></button>
+            </div>
+            <div id="listaRecentes" class="divide-y divide-slate-100"></div>
+        </div>
+    </div>
+
+    <!-- FORMULÁRIO -->
+    <div id="formView" class="hidden min-h-screen container mx-auto p-4 py-8 max-w-3xl fade-in">
+        <button onclick="irHome()" class="text-blue-600 hover:text-blue-800 text-sm font-bold mb-4 flex items-center transition"><i class="fa-solid fa-arrow-left mr-1"></i> Voltar ao Painel</button>
+        <div class="bg-white rounded-xl shadow-sm border overflow-hidden">
+            <div class="bg-slate-50 px-6 py-4 border-b flex items-center justify-between flex-wrap gap-2">
+                <h2 class="text-lg font-bold text-slate-800" id="formTitulo"><i class="fa-solid fa-file-signature text-blue-600 mr-2"></i> Gerar Termo</h2>
+                <span id="formBadge" class="badge-tipo badge-voke">VOKE</span>
+            </div>
+            <form id="termoForm" class="p-6 space-y-5">
+                <input type="hidden" id="editTermoId" value="">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1 uppercase">Nº do Chamado *</label>
+                        <input type="text" id="idChamado" inputmode="numeric" placeholder="Ex.: 1294279" class="campo">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1 uppercase">Colaborador *</label>
+                        <input type="text" id="colaborador" placeholder="Nome do colaborador" class="campo">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1 uppercase">Sigla da Loja *</label>
+                        <input type="text" id="siglaLoja" placeholder="Ex.: GPM" class="campo uppercase">
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-100 pt-5">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="text-sm font-bold text-slate-700"><i class="fa-solid fa-computer mr-1 text-blue-500"></i> Equipamentos</h3>
+                        <span class="text-xs font-bold text-slate-400" id="equipCount">0/4</span>
+                    </div>
+                    <div id="equipContainer" class="space-y-4"></div>
+                    <button type="button" id="btnAddEquip" class="mt-4 w-full border-2 border-dashed border-slate-300 hover:border-blue-500 hover:text-blue-600 text-slate-500 font-bold py-2.5 rounded-lg transition text-sm">
+                        <i class="fa-solid fa-plus mr-2"></i> Adicionar Equipamento (máx. 4)
+                    </button>
+                </div>
+
+                <div class="pt-2 flex justify-end gap-3">
+                    <button type="button" onclick="irHome()" class="px-5 py-2.5 text-sm font-bold text-slate-500 hover:text-slate-800 rounded-lg hover:bg-slate-100 transition">Cancelar</button>
+                    <button type="submit" id="btnSalvarTermo" class="px-6 py-2.5 text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-lg shadow-blue-600/20 transition">
+                        <span id="btnSalvarTexto"><i class="fa-solid fa-print mr-2"></i> Gerar e Imprimir</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- HISTÓRICO -->
+    <div id="historyView" class="hidden min-h-screen container mx-auto p-4 py-8 fade-in">
+        <div class="mb-6 border-b border-slate-300 pb-4 flex justify-between items-end flex-wrap gap-3">
+            <div>
+                <h2 class="text-2xl font-bold text-slate-800"><i class="fa-solid fa-clock-rotate-left text-emerald-600 mr-2"></i> Histórico de Termos</h2>
+                <p class="text-sm text-slate-500 mt-1">Busque por chamado, colaborador, loja, inventário, série ou técnico.</p>
+            </div>
+            <button onclick="carregarTermos()" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold px-3 py-2 rounded transition"><i class="fa-solid fa-rotate mr-1"></i> Atualizar</button>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm border p-4 mb-4 grid grid-cols-1 md:grid-cols-12 gap-3">
+            <div class="md:col-span-5 relative">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400"><i class="fa-solid fa-magnifying-glass"></i></span>
+                <input type="text" id="buscaInput" placeholder="Buscar..." class="campo pl-10">
+            </div>
+            <select id="filtroTipo" class="campo md:col-span-2">
+                <option value="">Todos os tipos</option><option value="voke">Voke</option><option value="imv">IMV</option>
+            </select>
+            <select id="filtroTecnico" class="campo md:col-span-2"><option value="">Todos os técnicos</option></select>
+            <input type="date" id="filtroDe" class="campo md:col-span-1" title="De">
+            <input type="date" id="filtroAte" class="campo md:col-span-1" title="Até">
+            <button id="btnLimparFiltros" class="md:col-span-1 text-xs font-bold text-slate-500 hover:text-red-600 border rounded-lg transition"><i class="fa-solid fa-filter-circle-xmark mr-1"></i> Limpar</button>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm border overflow-hidden">
+            <div class="bg-slate-50 px-5 py-3 border-b">
+                <span class="text-xs font-bold text-slate-500 uppercase" id="histCount">0 registro(s)</span>
+            </div>
+            <div class="overflow-auto custom-scrollbar" style="max-height:calc(100vh - 320px);min-height:280px;">
+                <table class="min-w-full text-sm text-left">
+                    <thead class="bg-slate-100 sticky top-0">
+                        <tr>
+                            <th class="px-3 py-3 font-bold text-slate-500 uppercase text-[10px]">Chamado</th>
+                            <th class="px-3 py-3 font-bold text-slate-500 uppercase text-[10px]">Colaborador</th>
+                            <th class="px-3 py-3 font-bold text-slate-500 uppercase text-[10px]">Loja</th>
+                            <th class="px-3 py-3 font-bold text-slate-500 uppercase text-[10px]">Tipo</th>
+                            <th class="px-3 py-3 font-bold text-slate-500 uppercase text-[10px]">Inventários</th>
+                            <th class="px-3 py-3 font-bold text-slate-500 uppercase text-[10px]">Gerado por</th>
+                            <th class="px-3 py-3 font-bold text-slate-500 uppercase text-[10px]">Data / Hora</th>
+                            <th class="px-3 py-3 font-bold text-slate-500 uppercase text-[10px] text-center">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbHist" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DETALHES -->
+    <div id="viewModal" class="modal-overlay" style="display:none;">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-4 overflow-hidden fade-in max-h-[90vh] flex flex-col">
+            <div class="bg-slate-800 px-6 py-4 flex justify-between items-center">
+                <h3 class="text-white font-bold"><i class="fa-solid fa-file-lines text-emerald-400 mr-2"></i> Detalhes do Termo</h3>
+                <button onclick="fecharDetalhe()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+            </div>
+            <div id="viewBody" class="p-6 overflow-auto custom-scrollbar flex-1"></div>
+            <div class="px-6 py-4 border-t bg-slate-50 flex justify-end gap-2">
+                <button id="btnViewEdit" class="px-4 py-2 text-sm font-bold bg-amber-500 hover:bg-amber-600 text-white rounded-lg transition"><i class="fa-solid fa-pen mr-1"></i> Editar</button>
+                <button id="btnViewPrint" class="px-4 py-2 text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition"><i class="fa-solid fa-print mr-1"></i> Imprimir</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL INVENTÁRIO DUPLICADO -->
+    <div id="dupModal" class="modal-overlay" style="display:none;">
+        <div class="modal-confirm">
+            <div class="modal-header warning">
+                <div class="modal-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                <h3 class="modal-title">Inventário já registrado</h3>
+            </div>
+            <div class="modal-body"><p class="modal-message" id="dupMsg"></p></div>
+            <div class="modal-footer">
+                <button class="modal-btn modal-btn-cancel" id="btnDupContinuar">Continuar mesmo assim</button>
+                <button class="modal-btn modal-btn-confirm" id="btnDupVer"><i class="fa-solid fa-eye mr-1"></i> Ver registro</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
