@@ -73,7 +73,7 @@
     <nav class="tb-nav">
       <button id="navPainel" onclick="irPainel()"><i class="fa-solid fa-gauge-high"></i> Painel</button>
       <button id="navHist" onclick="irHistorico()"><i class="fa-solid fa-clock-rotate-left"></i> Histórico</button>
-      <button id="navArq" onclick="irArquivos()"><i class="fa-solid fa-folder-open"></i> Arquivos</button>
+      <button id="navArq" onclick="irArquivos()"><i class="fa-solid fa-folder-open"></i> Sistema</button>
     </nav>
     <div class="tb-right">
       <span class="live" id="liveTag"><i></i> Ao vivo</span>
@@ -90,12 +90,6 @@
   <button class="btn btn-sm btn-dark" onclick="tentarOnline()">Conectar</button>
 </div>
 
-<div id="bannerModelo" class="banner banner-blue" hidden>
-  <i class="fa-solid fa-file-circle-exclamation"></i>
-  <div><b>Modelos de termo não carregados.</b> Em <b>Arquivos</b>, envie o <code>termo.html</code> e o <code>termo1.html</code> originais — fontes, grade e logotipo do documento são preservados integralmente.</div>
-  <button class="btn btn-sm btn-primary" onclick="irArquivos()">Resolver</button>
-</div>
-
 <main id="app" hidden>
 
   <!-- ═════════ PAINEL ═════════ -->
@@ -104,7 +98,7 @@
       <div>
         <p class="eyebrow">Registro de comodatos</p>
         <h2>Termos de responsabilidade</h2>
-        <p class="sub">Documento oficial da DTI reproduzido <b>sem alteração de fonte, grade ou layout</b>, com até <b>4 equipamentos</b> em uma página A4.</p>
+        <p class="sub">Documento oficial da DTI com <b>modelos Voke e IMV já embutidos no sistema</b> — até <b>4 equipamentos</b> em uma página A4, sem upload e sem instalação.</p>
       </div>
       <div class="hero-actions">
         <button class="btn btn-primary" onclick="abrirForm('voke')"><i class="fa-solid fa-desktop"></i> Termo Voke</button>
@@ -199,46 +193,42 @@
     </div>
   </section>
 
-  <!-- ═════════ ARQUIVOS ═════════ -->
+  <!-- ═════════ SISTEMA ═════════ -->
   <section id="viewArq" class="view" hidden>
     <div class="hist-head">
-      <div><h2>Arquivos do sistema</h2><p class="sub">Os modelos originais são usados <b>sem nenhuma alteração</b>: fontes embutidas, imagem de fundo, grade da tabela e logotipo do documento permanecem intactos.</p></div>
-      <div class="hist-head-actions"><button class="btn btn-dark btn-sm" onclick="diagnosticarArquivos()"><i class="fa-solid fa-stethoscope"></i> Testar caminhos</button></div>
+      <div><h2>Sistema</h2><p class="sub">Os dois modelos de termo já vêm <b>embutidos no código</b>: mesma página A4, mesma grade, mesmas fontes e o logotipo da TI no canto superior direito. Nada para enviar.</p></div>
+      <div class="hist-head-actions"><button class="btn btn-dark btn-sm" onclick="diagnosticarSistema()"><i class="fa-solid fa-stethoscope"></i> Diagnóstico</button></div>
     </div>
     <div class="arq-grid">
       <article class="arq-card">
         <header><span class="arq-ic bg-blue"><i class="fa-solid fa-image"></i></span><div><b>Logo da TI</b><small id="logoStatus">procurando…</small></div></header>
-        <p>Mesma imagem do viagens-gs. Aparece no login, no topo e no favicon.</p>
+        <p>Mesma imagem do viagens-gs. Vai no login, no topo, no favicon e no documento impresso.</p>
         <div class="arq-acoes">
-          <button class="btn btn-primary btn-sm" onclick="document.getElementById('fileLogo').click()"><i class="fa-solid fa-upload"></i> Enviar logo</button>
+          <button class="btn btn-primary btn-sm" onclick="document.getElementById('fileLogo').click()"><i class="fa-solid fa-upload"></i> Trocar logo</button>
           <button class="btn btn-ghost-dark btn-sm" onclick="limparLogo()"><i class="fa-solid fa-rotate-left"></i> Automática</button>
         </div>
         <input type="file" id="fileLogo" accept="image/*" hidden onchange="enviarLogo(this)">
       </article>
       <article class="arq-card">
-        <header><span class="arq-ic bg-blue"><i class="fa-solid fa-desktop"></i></span><div><b>Modelo Voke</b><small id="vokeStatus">procurando…</small></div></header>
-        <p>Arquivo convertido do PDF: <code>termo.html</code> ou <code>termohtml.txt</code>.</p>
+        <header><span class="arq-ic bg-blue"><i class="fa-solid fa-desktop"></i></span><div><b>Modelo Voke</b><small id="vokeStatus">—</small></div></header>
+        <p>Gerente + Chefe de Escritório, com Nº de matrícula. 4 linhas de equipamento.</p>
         <div class="arq-acoes">
-          <button class="btn btn-primary btn-sm" onclick="document.getElementById('fileVoke').click()"><i class="fa-solid fa-upload"></i> Enviar</button>
-          <button class="btn btn-ghost-dark btn-sm" onclick="verExemplo('voke')"><i class="fa-solid fa-eye"></i> Exemplo 4 itens</button>
-          <button class="btn btn-ghost-dark btn-sm" onclick="limparModelo('voke')"><i class="fa-solid fa-trash-can"></i></button>
+          <button class="btn btn-primary btn-sm" onclick="verExemplo('voke')"><i class="fa-solid fa-eye"></i> Ver com 4 itens</button>
+          <button class="btn btn-ghost-dark btn-sm" onclick="verExemplo('voke',1)"><i class="fa-solid fa-file"></i> 1 item</button>
         </div>
-        <input type="file" id="fileVoke" accept=".html,.htm,.txt" hidden onchange="enviarModelo('voke',this)">
       </article>
       <article class="arq-card">
-        <header><span class="arq-ic bg-violet"><i class="fa-solid fa-building"></i></span><div><b>Modelo IMV</b><small id="imvStatus">procurando…</small></div></header>
-        <p>Arquivo convertido do PDF: <code>termo1.html</code> ou <code>termo1html.txt</code>.</p>
+        <header><span class="arq-ic bg-violet"><i class="fa-solid fa-building"></i></span><div><b>Modelo IMV</b><small id="imvStatus">—</small></div></header>
+        <p>Diretor + Coordenação Geral, com CPF. Mesma estrutura legal e grade.</p>
         <div class="arq-acoes">
-          <button class="btn btn-violet btn-sm" onclick="document.getElementById('fileImv').click()"><i class="fa-solid fa-upload"></i> Enviar</button>
-          <button class="btn btn-ghost-dark btn-sm" onclick="verExemplo('imv')"><i class="fa-solid fa-eye"></i> Exemplo 4 itens</button>
-          <button class="btn btn-ghost-dark btn-sm" onclick="limparModelo('imv')"><i class="fa-solid fa-trash-can"></i></button>
+          <button class="btn btn-violet btn-sm" onclick="verExemplo('imv')"><i class="fa-solid fa-eye"></i> Ver com 4 itens</button>
+          <button class="btn btn-ghost-dark btn-sm" onclick="verExemplo('imv',2)"><i class="fa-solid fa-file"></i> 2 itens</button>
         </div>
-        <input type="file" id="fileImv" accept=".html,.htm,.txt" hidden onchange="enviarModelo('imv',this)">
       </article>
     </div>
     <div class="panel">
-      <header class="panel-h"><h3><i class="fa-solid fa-list-check"></i> Diagnóstico</h3><span class="hint-inline">Onde cada arquivo foi procurado</span></header>
-      <div id="arqDiag" class="diag-light"><p class="empty"><i class="fa-solid fa-play"></i>Clique em “Testar caminhos”.</p></div>
+      <header class="panel-h"><h3><i class="fa-solid fa-list-check"></i> Diagnóstico</h3><span class="hint-inline">Modelos, logo e base de dados</span></header>
+      <div id="arqDiag" class="diag-light"><p class="empty"><i class="fa-solid fa-play"></i>Clique em “Diagnóstico”.</p></div>
     </div>
   </section>
 </main>
@@ -280,6 +270,7 @@
 
 <div id="undoBar" class="undo" hidden><span id="undoTxt"></span><button class="btn btn-sm btn-light" onclick="desfazerExclusao()"><i class="fa-solid fa-rotate-left"></i> Desfazer</button></div>
 
+<script src="termos-modelos.js"></script>
 <script src="termo-print.js"></script>
 <script src="app.js"></script>
 </body>
