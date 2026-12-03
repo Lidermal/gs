@@ -52,20 +52,20 @@ body{background:#e8e8e8;-webkit-print-color-adjust:exact;print-color-adjust:exac
   .barra{display:none!important}
 }`;
 
-  /* ── GEOMETRIA DA TABELA (extraída do documento original) ──
+  /* ── GEOMETRIA DA TABELA (alinhada à margem esquerda 48.03px) ──
      linhasY[0] = topo do cabeçalho
      linhasY[1] = base do cabeçalho / topo do 1º item
      linhasY[2..5] = base de cada item (passo de ~34,6 px) */
   var TAB = {
     topo: 689.1,
     linhasY: [689.1, 723.7, 758.3, 792.8, 827.4, 862.0],
-    verticais: [74.4, 348.7, 430.8, 556.2, 776.6],
-    xEsq: 74.4,
-    xDir: 777.1,
-    svgLeft: 73.43,
+    verticais: [48.03, 322.33, 404.43, 529.83, 750.23],
+    xEsq: 48.03,
+    xDir: 750.73,
+    svgLeft: 47.06,
     svgTop: 688.09,
     svgWidth: 704.69,
-    col: { desc: 81.66, marca: 356.39, inv: 480.77, serie: 563.87 },
+    col: { desc: 55.29, marca: 330.02, inv: 454.40, serie: 537.50 },
     rows: [
       { y8: 727.04, y9: 726.44 },
       { y8: 761.63, y9: 761.03 },
@@ -115,7 +115,7 @@ body{background:#e8e8e8;-webkit-print-color-adjust:exact;print-color-adjust:exac
   <svg class="vec" style="z-index:78;left:151.73px;top:83.99px" width="520.24" height="2.96" viewBox="151.73 83.99 520.24 2.96"><path d="M152.7 85.9H671V85H152.7Z" fill="#000000" fill-rule="evenodd"/></svg>
   <svg class="vec" style="z-index:250;left:558.07px;top:118.11px" width="67.31" height="2.96" viewBox="558.07 118.11 67.31 2.96"><path d="M559.1 120.1H624.4V119.1H559.1Z" fill="#000000" fill-rule="evenodd"/></svg>
 
-  <div class="c0 t" style="z-index:3;transform:matrix(1,0,0,1,145,73.11)"> TERMO DE RESPONSABILIDADE DE USO E GUARDA DOS EQUIPAMENTOS CORPORATIVOS</div>
+  <div class="c0 t" style="z-index:3;transform:matrix(1,0,0,1,142,73.11)"> TERMO DE RESPONSABILIDADE DE USO E GUARDA DOS EQUIPAMENTOS CORPORATIVOS</div>
   <div class="c3 t" style="z-index:233;transform:matrix(1,0,0,1,559.07,106.03)">Termo Nr. {{ID_CHAMADO}} </div>
 
   <div class="c2 t" style="z-index:252;transform:matrix(1,0,0,1,48.03,174.21)">IDENTIFICAÇÃO DO COLABORADOR (A)</div>
@@ -200,36 +200,36 @@ body{background:#e8e8e8;-webkit-print-color-adjust:exact;print-color-adjust:exac
   <div class="c2 t" style="z-index:1863;transform:matrix(1,0,0,1,96.06,636.65)">A empresa reserva-se ao direito de inspecionar, sem prévio aviso, e a qualquer momento, os equipamentos </div>
   <div class="c2 t" style="z-index:1967;transform:matrix(1,0,0,1,96.06,657.29)">cedidos para uso profissional. </div>
 
-  <div class="c6 t" style="z-index:1998;transform:matrix(1,0,0,1,81.66,692.96)">DESCRIÇÃO DO PRODUTO </div>
-  <div class="c6 t" style="z-index:2056;transform:matrix(1,0,0,1,356.39,692.96)">MARCA </div>
-  <div class="c3 t" style="z-index:2068;transform:matrix(1,0,0,1,438.49,691.88)">INVENTÁRIO TI</div>
-  <div class="c3 t" style="z-index:2085;transform:matrix(1,0,0,1,563.87,691.88)">N.SERIE</div>
+  <div class="c6 t" style="z-index:1998;transform:matrix(1,0,0,1,55.29,692.96)">DESCRIÇÃO DO PRODUTO </div>
+  <div class="c6 t" style="z-index:2056;transform:matrix(1,0,0,1,330.02,692.96)">MARCA </div>
+  <div class="c3 t" style="z-index:2068;transform:matrix(1,0,0,1,412.12,691.88)">INVENTÁRIO TI</div>
+  <div class="c3 t" style="z-index:2085;transform:matrix(1,0,0,1,537.50,691.88)">N.SERIE</div>
 
   {{TABELA}}
 
-  <div class="c2 t" style="z-index:2329;transform:matrix(1,0,0,1,57.15,886.35)">Teresina____de _____________de 20____. </div>
+  <div class="c2 t" style="z-index:2329;transform:matrix(1,0,0,1,57.15,876.00)">Teresina____de _____________de 20____. </div>
   {{ASS1}}
-  <div class="c2 t" style="z-index:2685;transform:matrix(1,0,0,1,48.03,969.41)">________________________________________________ </div>
-  <div class="c2 t" style="z-index:2774;transform:matrix(1,0,0,1,131.1,986.73)">ASSINATURA DO COLABORADOR (A ) </div>
+  <div class="c2 t" style="z-index:2685;transform:matrix(1,0,0,1,48.03,952.00)">________________________________________________ </div>
+  <div class="c2 t" style="z-index:2774;transform:matrix(1,0,0,1,131.1,969.32)">ASSINATURA DO COLABORADOR (A ) </div>
   {{ASS2}}
-  <div class="c11 t" style="z-index:3151;transform:matrix(1,0,0,1,58.59,1053.84)">________________________________________________________________________________________________________________________________</div>
-  <div class="c11 t" style="z-index:3280;transform:matrix(1,0,0,1,48.03,1066.8)">1° Via: Termo fica na responsabilidade do Gerente e/ou Chefe Escritório </div>
-  <div class="c11 t" style="z-index:3350;transform:matrix(1,0,0,1,48.03,1079.76)">2° Via: Termo fica na responsabilidade da DTI. </div>
+  <div class="c11 t" style="z-index:3151;transform:matrix(1,0,0,1,48.03,1022.00)">________________________________________________________________________________________________________________________________</div>
+  <div class="c11 t" style="z-index:3280;transform:matrix(1,0,0,1,48.03,1035.00)">1° Via: Termo fica na responsabilidade do Gerente e/ou Chefe Escritório </div>
+  <div class="c11 t" style="z-index:3350;transform:matrix(1,0,0,1,48.03,1048.00)">2° Via: Termo fica na responsabilidade da DTI. </div>
 </div>`;
 
   var ASS_VOKE_1 =
-    '<div class="c2 t" style="z-index:2489;transform:matrix(1,0,0,1,446.17,917.09)">Gerente: ___________________________ </div>' +
-    '<div class="c2 t" style="z-index:2646;transform:matrix(1,0,0,1,446.65,943.01)">N° Matricula: ________________________ </div>';
+    '<div class="c2 t" style="z-index:2489;transform:matrix(1,0,0,1,446.17,902.00)">Gerente: ___________________________ </div>' +
+    '<div class="c2 t" style="z-index:2646;transform:matrix(1,0,0,1,446.65,927.92)">N° Matricula: ________________________ </div>';
   var ASS_VOKE_2 =
-    '<div class="c2 t" style="z-index:2945;transform:matrix(1,0,0,1,442.81,1007.37)">Chefe de Escritório:____________________ </div>' +
-    '<div class="c2 t" style="z-index:3105;transform:matrix(1,0,0,1,443.29,1028.01)">N° Matricula: _________________________ </div>';
+    '<div class="c2 t" style="z-index:2945;transform:matrix(1,0,0,1,442.81,984.00)">Chefe de Escritório:____________________ </div>' +
+    '<div class="c2 t" style="z-index:3105;transform:matrix(1,0,0,1,443.29,1004.64)">N° Matricula: _________________________ </div>';
 
   var ASS_IMV_1 =
-    '<div class="c2 t" style="z-index:2489;transform:matrix(1,0,0,1,446.17,917.09)">Diretor: ____________________________ </div>' +
-    '<div class="c2 t" style="z-index:2646;transform:matrix(1,0,0,1,446.65,943.01)">CPF: ________________________________ </div>';
+    '<div class="c2 t" style="z-index:2489;transform:matrix(1,0,0,1,446.17,902.00)">Diretor: ____________________________ </div>' +
+    '<div class="c2 t" style="z-index:2646;transform:matrix(1,0,0,1,446.65,927.92)">CPF: ________________________________ </div>';
   var ASS_IMV_2 =
-    '<div class="c2 t" style="z-index:2945;transform:matrix(1,0,0,1,442.81,1007.37)">Coord.(a) Geral:______________________ </div>' +
-    '<div class="c2 t" style="z-index:3105;transform:matrix(1,0,0,1,443.29,1028.01)">CPF: ________________________________ </div>';
+    '<div class="c2 t" style="z-index:2945;transform:matrix(1,0,0,1,442.81,984.00)">Coord.(a) Geral:______________________ </div>' +
+    '<div class="c2 t" style="z-index:3105;transform:matrix(1,0,0,1,443.29,1004.64)">CPF: ________________________________ </div>';
 
   function montar(rotulo, ass1, ass2) {
     return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">' +
