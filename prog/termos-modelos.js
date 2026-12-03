@@ -1,8 +1,10 @@
 /* ═══════════════════════════════════════════════════════════════
    MODELOS DE TERMO — EMBUTIDOS NO SISTEMA (sem upload, sem fetch)
    Documento convertido do PDF: mesma página A4, mesmas classes
-   (.c0–.c12 / .t / .vec), mesmas coordenadas matrix(), mesma grade,
-   logo TI no canto superior direito. 4 linhas de equipamento.
+   (.c0–.c12 / .t / .vec), mesmas coordenadas matrix(), logo TI no
+   canto superior direito.
+   A TABELA É DINÂMICA: só aparecem as linhas dos equipamentos
+   preenchidos (1 a 4). Sem linhas vazias.
    ═══════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -50,24 +52,68 @@ body{background:#e8e8e8;-webkit-print-color-adjust:exact;print-color-adjust:exac
   .barra{display:none!important}
 }`;
 
+  /* ── GEOMETRIA DA TABELA (extraída do documento original) ──
+     linhasY[0] = topo do cabeçalho
+     linhasY[1] = base do cabeçalho / topo do 1º item
+     linhasY[2..5] = base de cada item (passo de ~34,6 px) */
+  var TAB = {
+    topo: 689.1,
+    linhasY: [689.1, 723.7, 758.3, 792.8, 827.4, 862.0],
+    verticais: [74.4, 348.7, 430.8, 556.2, 776.6],
+    xEsq: 74.4,
+    xDir: 777.1,
+    svgLeft: 73.43,
+    svgTop: 688.09,
+    svgWidth: 704.69,
+    col: { desc: 81.66, marca: 356.39, inv: 480.77, serie: 563.87 },
+    rows: [
+      { y8: 727.04, y9: 726.44 },
+      { y8: 761.63, y9: 761.03 },
+      { y8: 796.19, y9: 795.59 },
+      { y8: 830.79, y9: 830.19 }
+    ]
+  };
+
+  /* Monta a grade + as linhas de texto SOMENTE para os itens existentes. */
+  function montarTabela(qtd) {
+    var n = Math.max(1, Math.min(4, parseInt(qtd, 10) || 1));
+    var base = TAB.linhasY[n + 1];                 // última régua horizontal
+    var altura = (base + 1.0 - TAB.svgTop).toFixed(2);
+
+    var svg = '<svg class="vec" style="z-index:2095;left:' + TAB.svgLeft + 'px;top:' + TAB.svgTop + 'px" ' +
+      'width="' + TAB.svgWidth + '" height="' + altura + '" ' +
+      'viewBox="' + TAB.svgLeft + ' ' + TAB.svgTop + ' ' + TAB.svgWidth + ' ' + altura + '">';
+
+    // horizontais: topo + base do cabeçalho + base de cada item
+    for (var i = 0; i <= n + 1; i++) {
+      var y = TAB.linhasY[i];
+      svg += '<path d="M' + TAB.xEsq + ' ' + (y + 0.5) + 'H' + TAB.xDir + 'V' + y + 'H' + TAB.xEsq + 'Z" fill="#000000" fill-rule="evenodd"/>';
+    }
+    // verticais: da régua do topo até a última régua
+    for (var v = 0; v < TAB.verticais.length; v++) {
+      var x = TAB.verticais[v];
+      svg += '<path d="M' + x + ' ' + (base + 0.5) + 'H' + (x + 0.5) + 'V' + TAB.topo + 'H' + x + 'Z" fill="#000000" fill-rule="evenodd"/>';
+    }
+    svg += '</svg>';
+
+    // linhas de conteúdo — apenas as preenchidas
+    var linhas = '';
+    for (var r = 0; r < n; r++) {
+      var p = TAB.rows[r], k = r + 1, z = 2109 + r * 47;
+      linhas +=
+        '<div class="c8 t" style="z-index:' + z + ';transform:matrix(1,0,0,1,' + TAB.col.desc + ',' + p.y8 + ')">{{DESC' + k + '}}</div>' +
+        '<div class="c8 t" style="z-index:' + (z + 14) + ';transform:matrix(1,0,0,1,' + TAB.col.marca + ',' + p.y8 + ')">{{MARCA' + k + '}}</div>' +
+        '<div class="c9 t" style="z-index:' + (z + 21) + ';transform:matrix(1,0,0,1,' + TAB.col.inv + ',' + p.y9 + ')">{{INV' + k + '}}</div>' +
+        '<div class="c9 t" style="z-index:' + (z + 26) + ';transform:matrix(1,0,0,1,' + TAB.col.serie + ',' + p.y9 + ')">{{SERIE' + k + '}}</div>';
+    }
+    return svg + linhas;
+  }
+
   var CORPO = `
 <div class="page" id="p0">
   <img class="logo-ti" src="{{LOGO_URL}}" alt="TI">
   <svg class="vec" style="z-index:78;left:151.73px;top:83.99px" width="520.24" height="2.96" viewBox="151.73 83.99 520.24 2.96"><path d="M152.7 85.9H671V85H152.7Z" fill="#000000" fill-rule="evenodd"/></svg>
   <svg class="vec" style="z-index:250;left:558.07px;top:118.11px" width="67.31" height="2.96" viewBox="558.07 118.11 67.31 2.96"><path d="M559.1 120.1H624.4V119.1H559.1Z" fill="#000000" fill-rule="evenodd"/></svg>
-  <svg class="vec" style="z-index:2095;left:73.43px;top:688.09px" width="704.69" height="174.91" viewBox="73.43 688.09 704.69 174.91">
-    <path d="M74.4 689.6H777.1V689.1H74.4Z" fill="#000000" fill-rule="evenodd"/>
-    <path d="M74.4 724.2H777.1V723.7H74.4Z" fill="#000000" fill-rule="evenodd"/>
-    <path d="M74.4 758.8H777.1V758.3H74.4Z" fill="#000000" fill-rule="evenodd"/>
-    <path d="M74.4 793.3H777.1V792.8H74.4Z" fill="#000000" fill-rule="evenodd"/>
-    <path d="M74.4 827.9H777.1V827.4H74.4Z" fill="#000000" fill-rule="evenodd"/>
-    <path d="M74.4 862.5H777.1V862H74.4Z" fill="#000000" fill-rule="evenodd"/>
-    <path d="M74.4 862.5H74.9V689.1H74.4Z" fill="#000000" fill-rule="evenodd"/>
-    <path d="M348.7 862.5H349.2V689.1H348.7Z" fill="#000000" fill-rule="evenodd"/>
-    <path d="M430.8 862.5H431.3V689.1H430.8Z" fill="#000000" fill-rule="evenodd"/>
-    <path d="M556.2 862.5H556.7V689.1H556.2Z" fill="#000000" fill-rule="evenodd"/>
-    <path d="M776.6 862.5H777.1V689.1H776.6Z" fill="#000000" fill-rule="evenodd"/>
-  </svg>
 
   <div class="c0 t" style="z-index:3;transform:matrix(1,0,0,1,142.65,73.11)"> TERMO DE RESPONSABILIDADE DE USO E GUARDA DOS EQUIPAMENTOS CORPORATIVOS</div>
   <div class="c3 t" style="z-index:233;transform:matrix(1,0,0,1,559.07,106.03)">Termo Nr. {{ID_CHAMADO}} </div>
@@ -98,10 +144,11 @@ body{background:#e8e8e8;-webkit-print-color-adjust:exact;print-color-adjust:exac
   <div class="c2 t" style="z-index:770;transform:matrix(1,0,0,1,683.93,363.4)">termo </div>
   <div class="c2 t" style="z-index:776;transform:matrix(1,0,0,1,731.49,363.4)">de </div>
   <div class="c2 t" style="z-index:779;transform:matrix(1,0,0,1,48.03,384.04)">responsabilidade, comprometendo-me a mantê-los em perfeito estado de conservação. </div>
-  <div class="c2 t" style="z-index:860;transform:matrix(1,0,0,1,72.03,410.03)">Estou plenamente ciente que: </div>
+  <div class="c2 t" style="z-index:862;transform:matrix(1,0,0,1,72.03,407.59)">Estou plenamente ciente que: </div>
 
-  <div class="c3 t" style="z-index:880;transform:matrix(1,0,0,1,72.03,430.63)">1-</div>
-  <div class="c2 t" style="z-index:884;transform:matrix(1,0,0,1,96.06,430.63)">Em caso de dano (Físico </div>
+  <div class="c3 t" style="z-index:891;transform:matrix(1,0,0,1,72.03,430.63)">1-</div>
+  <div class="c2 t" style="z-index:894;transform:matrix(1,0,0,1,96.06,430.63)">Em caso de dano </div>
+  <div class="c2 t" style="z-index:910;transform:matrix(1,0,0,1,205.09,430.63)">(Físico </div>
   <div class="c2 t" style="z-index:918;transform:matrix(1,0,0,1,250.19,430.63)">ou </div>
   <div class="c2 t" style="z-index:921;transform:matrix(1,0,0,1,273.21,430.63)">Logico), </div>
   <div class="c2 t" style="z-index:930;transform:matrix(1,0,0,1,327.39,430.63)">Inutilização </div>
@@ -113,8 +160,12 @@ body{background:#e8e8e8;-webkit-print-color-adjust:exact;print-color-adjust:exac
   <div class="c2 t" style="z-index:978;transform:matrix(1,0,0,1,646.95,430.63)">ser </div>
   <div class="c2 t" style="z-index:982;transform:matrix(1,0,0,1,672.89,430.63)">comunicado </div>
   <div class="c2 t" style="z-index:993;transform:matrix(1,0,0,1,96.06,451.27)">imediatamente ao setor competente-DTI, por meio do portal Service Desk e seguindo o padrão de solicitação. </div>
-  <div class="c2 t" style="z-index:1100;transform:matrix(1,0,0,1,96.06,471.91)">Em observância ao art. 462, § 1º da CLT, declaro plena ciência e anuo que uma vez comprovado que dei causa </div>
-  <div class="c2 t" style="z-index:1210;transform:matrix(1,0,0,1,96.06,492.59)">ao prejuízo da empresa por </div>
+  <div class="c2 t" style="z-index:1101;transform:matrix(1,0,0,1,96.06,471.95)">Em observância ao art. 462, § 1º da CLT, declaro plena ciência e anuo que uma vez comprovado que dei causa </div>
+  <div class="c2 t" style="z-index:1209;transform:matrix(1,0,0,1,96.06,492.59)">ao </div>
+  <div class="c2 t" style="z-index:1212;transform:matrix(1,0,0,1,116.67,492.59)">prejuízo </div>
+  <div class="c2 t" style="z-index:1221;transform:matrix(1,0,0,1,170.4,492.59)">da </div>
+  <div class="c2 t" style="z-index:1224;transform:matrix(1,0,0,1,191.01,492.59)">empresa </div>
+  <div class="c2 t" style="z-index:1232;transform:matrix(1,0,0,1,248.57,492.59)">por </div>
   <div class="c3 t" style="z-index:1236;transform:matrix(1,0,0,1,272.8,492.59)">ato doloso</div>
   <div class="c2 t" style="z-index:1246;transform:matrix(1,0,0,1,339.55,492.59)">, </div>
   <div class="c2 t" style="z-index:1248;transform:matrix(1,0,0,1,349.11,492.59)">(deliberadamente, </div>
@@ -127,10 +178,10 @@ body{background:#e8e8e8;-webkit-print-color-adjust:exact;print-color-adjust:exac
   <div class="c2 t" style="z-index:1413;transform:matrix(1,0,0,1,96.06,533.87)">ressarcimento dos respectivos danos. </div>
 
   <div class="c3 t" style="z-index:1450;transform:matrix(1,0,0,1,72.03,554.05)">2-</div>
-  <div class="c2 t" style="z-index:1454;transform:matrix(1,0,0,1,96.06,554.05)">Em caso de perda, roubo ou extravio, quando da comunicação, deverá ser enviado o Boletim de Ocorrência. </div>
+  <div class="c2 t" style="z-index:1453;transform:matrix(1,0,0,1,96.06,554.05)">Em caso de perda, roubo ou extravio, quando da comunicação, deverá ser enviado o Boletim de Ocorrência. </div>
 
-  <div class="c3 t" style="z-index:1550;transform:matrix(1,0,0,1,72.03,574.69)">3-</div>
-  <div class="c2 t" style="z-index:1554;transform:matrix(1,0,0,1,96.06,574.69)">Terminando os serviços e/ou no caso de rescisão do contrato de trabalho, tenho a obrigação de devolver, ao </div>
+  <div class="c3 t" style="z-index:1557;transform:matrix(1,0,0,1,72.03,574.69)">3-</div>
+  <div class="c2 t" style="z-index:1560;transform:matrix(1,0,0,1,96.06,574.69)">Terminando os serviços e/ou no caso de rescisão do contrato de trabalho, tenho a obrigação de devolver, ao </div>
   <div class="c2 t" style="z-index:1667;transform:matrix(1,0,0,1,96.06,595.33)">Departamento </div>
   <div class="c2 t" style="z-index:1680;transform:matrix(1,0,0,1,190.57,595.33)">de </div>
   <div class="c2 t" style="z-index:1683;transform:matrix(1,0,0,1,211.68,595.33)">Tecnologia </div>
@@ -154,25 +205,7 @@ body{background:#e8e8e8;-webkit-print-color-adjust:exact;print-color-adjust:exac
   <div class="c3 t" style="z-index:2068;transform:matrix(1,0,0,1,438.49,691.88)">INVENTÁRIO TI</div>
   <div class="c3 t" style="z-index:2085;transform:matrix(1,0,0,1,563.87,691.88)">N.SERIE</div>
 
-  <div class="c8 t" style="z-index:2109;transform:matrix(1,0,0,1,81.66,727.04)">{{DESC1}}</div>
-  <div class="c8 t" style="z-index:2123;transform:matrix(1,0,0,1,356.39,727.04)">{{MARCA1}}</div>
-  <div class="c9 t" style="z-index:2130;transform:matrix(1,0,0,1,480.77,726.44)">{{INV1}}</div>
-  <div class="c9 t" style="z-index:2135;transform:matrix(1,0,0,1,563.87,726.44)">{{SERIE1}}</div>
-
-  <div class="c8 t" style="z-index:2156;transform:matrix(1,0,0,1,81.66,761.63)">{{DESC2}}</div>
-  <div class="c8 t" style="z-index:2170;transform:matrix(1,0,0,1,356.39,761.63)">{{MARCA2}}</div>
-  <div class="c9 t" style="z-index:2177;transform:matrix(1,0,0,1,480.77,761.03)">{{INV2}}</div>
-  <div class="c9 t" style="z-index:2182;transform:matrix(1,0,0,1,563.87,761.03)">{{SERIE2}}</div>
-
-  <div class="c8 t" style="z-index:2203;transform:matrix(1,0,0,1,81.66,796.19)">{{DESC3}}</div>
-  <div class="c8 t" style="z-index:2217;transform:matrix(1,0,0,1,356.39,796.19)">{{MARCA3}}</div>
-  <div class="c9 t" style="z-index:2224;transform:matrix(1,0,0,1,480.77,795.59)">{{INV3}}</div>
-  <div class="c9 t" style="z-index:2229;transform:matrix(1,0,0,1,563.87,795.59)">{{SERIE3}}</div>
-
-  <div class="c8 t" style="z-index:2250;transform:matrix(1,0,0,1,81.66,830.79)">{{DESC4}}</div>
-  <div class="c8 t" style="z-index:2265;transform:matrix(1,0,0,1,356.39,830.79)">{{MARCA4}}</div>
-  <div class="c9 t" style="z-index:2272;transform:matrix(1,0,0,1,480.77,830.19)">{{INV4}}</div>
-  <div class="c9 t" style="z-index:2277;transform:matrix(1,0,0,1,563.87,830.19)">{{SERIE4}}</div>
+  {{TABELA}}
 
   <div class="c2 t" style="z-index:2329;transform:matrix(1,0,0,1,57.15,886.35)">Teresina____de _____________de 20____. </div>
   {{ASS1}}
@@ -214,4 +247,5 @@ body{background:#e8e8e8;-webkit-print-color-adjust:exact;print-color-adjust:exac
     voke: montar('VOKE', ASS_VOKE_1, ASS_VOKE_2),
     imv: montar('IMV', ASS_IMV_1, ASS_IMV_2)
   };
+  window.TERMOS_TABELA = montarTabela;
 })();
