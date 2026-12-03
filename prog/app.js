@@ -17,10 +17,7 @@ function dh(iso){ if(!iso) return '—'; const d=new Date(iso); if(isNaN(d)) ret
 function diaLocal(iso){ const d=new Date(iso); if(isNaN(d)) return ''; return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
 const isGestao = n => n==='Coordenação GS'||n==='Gerência GS';
 
-/* ─── PERMISSÃO CORRIGIDA ───
-   - Autor direto (loginTecnico === usuario.login)
-   - Gestão (Coordenação/Gerência GS)
-   - Termos MIGRADOS sem dono conhecido: qualquer usuário logado pode gerenciar */
+/* ─── PERMISSÃO ─── */
 const podeGerir = t => {
   if (!usuario) return false;
   if (isGestao(usuario.nivel)) return true;
@@ -29,6 +26,12 @@ const podeGerir = t => {
   return false;
 };
 const achar = id => termos.find(t=>t.idTermo===id);
+
+/* ─── [ALTERAÇÃO] Detecta periféricos que não precisam de inventário ─── */
+function isPerifericoSemInv(desc) {
+  const d = norm(desc);
+  return /\bmouse\b/.test(d) || /\bteclado\b/.test(d) || /\bmous\b/.test(d);
+}
 
 /* ─── LOGO ─── */
 const LOGO_SVG="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Cpath d='M16 18h32v8H37v22H27V26H16z' fill='%233b82f6'/%3E%3Ccircle cx='47' cy='45' r='5' fill='%2306b6d4'/%3E%3C/svg%3E";
@@ -75,7 +78,7 @@ function toast(tipo,titulo,texto){
 }
 function msg(el,t,txt){ el.className='msg '+t; el.textContent=txt; el.hidden=!txt; }
 
-/* ─── SEED COM LOGINS REAIS ─── */
+/* ─── SEED ─── */
 const SEED=[
 ['1160487','USUARIO - GPM','GPM','Janaelson','02/06/2026, 16:03:31','voke','janaelson.silva',[['NOTEBOOK THINKPAD E14 GEN6','LENOVO','046428','PE0FDJYV']]],
 ['1141851','SUPERVISÃO - ECM','ECM','Janaelson','03/06/2026, 17:17:58','voke','janaelson.silva',[['NOTEBOOK LENOVO E14 RYZEN5-7535U/16GB/256GBSS','LENOVO','046429','PE0FDK38']]],
@@ -315,6 +318,8 @@ function abrirForm(tipo,idTermo){
   badge.textContent=tipoAtual.toUpperCase(); badge.className='tag '+(tipoAtual==='imv'?'t-imv':'t-voke');
   ver('viewForm'); navOn(''); setTimeout(()=>$('fChamado').focus(),80);
 }
+
+/* ─── [ALTERAÇÃO] Adiciona equipamento com placeholders dinâmicos ─── */
 function addEq(d){
   const w=$('eqWrap');
   if(w.children.length>=MAX_EQ){ toast('warn','Limite atingido','Máximo de 4 equipamentos por termo.'); return; }
@@ -332,10 +337,29 @@ function addEq(d){
       <div class="field light"><input class="eq-marca" placeholder="Fabricante / marca *"></div>
       <div class="field light"><input class="eq-inv" placeholder="Inventário T.I *"></div>
       <div class="field light span2"><input class="eq-serie" placeholder="Número de série *"></div>
-    </div>`;
+    </div>
+    <p class="eq-hint" hidden><i class="fa-solid fa-circle-info"></i> Periférico detectado — inventário e série são opcionais.</p>`;
   if(d){ div.querySelector('.eq-desc').value=d.desc||''; div.querySelector('.eq-marca').value=d.marca||'';
     div.querySelector('.eq-inv').value=d.inv||''; div.querySelector('.eq-serie').value=d.serie||''; }
-  w.appendChild(div); renumerar();
+  w.appendChild(div);
+
+  /* [ALTERAÇÃO] Detecta mouse/teclado na descrição e ajusta placeholders + obrigatoriedade */
+  const descInput = div.querySelector('.eq-desc');
+  const invInput = div.querySelector('.eq-inv');
+  const serieInput = div.querySelector('.eq-serie');
+  const hint = div.querySelector('.eq-hint');
+  function ajustarPeriferico() {
+    const eh = isPerifericoSemInv(descInput.value);
+    invInput.placeholder = eh ? 'Inventário (opcional)' : 'Inventário T.I *';
+    serieInput.placeholder = eh ? 'Série (opcional)' : 'Número de série *';
+    hint.hidden = !eh;
+    /* remove invalid se estava marcado */
+    if (eh) { invInput.parentElement.classList.remove('invalid'); serieInput.parentElement.classList.remove('invalid'); }
+  }
+  descInput.addEventListener('input', ajustarPeriferico);
+  if (d && d.desc) ajustarPeriferico();
+
+  renumerar();
 }
 function renumerar(){
   const cs=[...document.querySelectorAll('#eqWrap [data-eq]')];
@@ -352,20 +376,43 @@ function mover(card,delta){
   if(j<0||j>=cs.length) return;
   w.insertBefore(card, delta>0?cs[j].nextSibling:cs[j]); renumerar();
 }
+
+/* ─── [ALTERAÇÃO] Coleta com validação condicional ─── */
 function coletar(){
   let ok=true;
   ['fChamado','fColab','fLoja'].forEach(id=>{ const el=$(id); if(!el.value.trim()){ el.parentElement.classList.add('invalid'); ok=false; } });
   const eq=[];
   document.querySelectorAll('#eqWrap [data-eq]').forEach(c=>{
     const o={};
-    [['desc','.eq-desc'],['marca','.eq-marca'],['inv','.eq-inv'],['serie','.eq-serie']].forEach(([k,s])=>{
-      const inp=c.querySelector(s); o[k]=inp.value.trim();
-      if(!o[k]){ inp.parentElement.classList.add('invalid'); ok=false; }
-    });
+    const descInput = c.querySelector('.eq-desc');
+    const marcaInput = c.querySelector('.eq-marca');
+    const invInput = c.querySelector('.eq-inv');
+    const serieInput = c.querySelector('.eq-serie');
+    o.desc = descInput.value.trim();
+    o.marca = marcaInput.value.trim();
+    o.inv = invInput.value.trim();
+    o.serie = serieInput.value.trim();
+    const ehPeriferico = isPerifericoSemInv(o.desc);
+    /* descrição e marca sempre obrigatórias */
+    if(!o.desc){ descInput.parentElement.classList.add('invalid'); ok=false; }
+    if(!o.marca){ marcaInput.parentElement.classList.add('invalid'); ok=false; }
+    /* inventário e série: obrigatórios UNLESS periférico (mouse/teclado) */
+    if(!ehPeriferico){
+      if(!o.inv){ invInput.parentElement.classList.add('invalid'); ok=false; }
+      if(!o.serie){ serieInput.parentElement.classList.add('invalid'); ok=false; }
+    } else {
+      /* remove invalid visual caso o usuário tenha digitado e apagado */
+      invInput.parentElement.classList.remove('invalid');
+      serieInput.parentElement.classList.remove('invalid');
+    }
     eq.push(o);
   });
   if(!eq.length){ toast('err','Atenção','Adicione ao menos 1 equipamento.'); return null; }
-  if(!ok){ toast('err','Campos obrigatórios','Preencha os campos em vermelho.'); return null; }
+  if(!ok){
+    const msgTxt = 'Preencha os campos obrigatórios em vermelho. <b>Mouse e teclado não exigem inventário.</b>';
+    toast('warn','Campos obrigatórios', msgTxt);
+    return null;
+  }
   return { id:$('fChamado').value.trim(), colaborador:$('fColab').value.trim(), loja:$('fLoja').value.trim().toUpperCase(), tipo:tipoAtual, equipamentos:eq };
 }
 function checarInv(inp){
@@ -462,7 +509,7 @@ function renderTabela(){
       <td><input type="checkbox" ${s?'checked':''} onchange="marcar('${esc(t.idTermo)}',this.checked)"></td>
       <td class="mono">#${esc(t.id)}</td><td>${esc(t.colaborador)}</td><td><b>${esc(t.loja)}</b></td>
       <td><span class="tag ${t.tipo==='imv'?'t-imv':'t-voke'}">${esc(t.tipo.toUpperCase())}</span>${t.origem==='MIGRADO'?' <span class="tag t-mig">LEGADO</span>':''}</td>
-      <td>${t.equipamentos.map(e=>`<span class="chip-inv">${esc(e.inv)}</span>`).join('')}</td>
+      <td>${t.equipamentos.map(e=>`<span class="chip-inv">${esc(e.inv||'—')}</span>`).join('')}</td>
       <td><b>${esc(t.tecnico||'—')}</b>${migradoSemDono?'<br><small style="color:var(--amber);font-size:10px">sem dono definido</small>':''}<br><small style="color:var(--txt-3);font-size:10.5px">${esc(t.loginTecnico||'')}</small></td>
       <td style="white-space:nowrap">${dh(t.criadoEm)}${t.atualizadoEm?`<span class="edited" title="Editado em ${dh(t.atualizadoEm)}"><i class="fa-solid fa-pen"></i> editado</span>`:''}</td>
       <td><div class="acoes">
@@ -530,7 +577,7 @@ function abrirDrawer(id){
     </div>
     <div style="font-size:9.5px;font-weight:900;letter-spacing:.9px;text-transform:uppercase;color:var(--txt-3);margin-bottom:6px">Equipamentos (${t.equipamentos.length})</div>
     <table class="dr-eq"><thead><tr><th>#</th><th>Descrição</th><th>Marca</th><th>Inventário</th><th>Série</th></tr></thead>
-    <tbody>${t.equipamentos.map((e,i)=>`<tr><td style="color:var(--txt-3)">${i+1}</td><td><b>${esc(e.desc)}</b></td><td>${esc(e.marca)}</td><td class="mono">${esc(e.inv)}</td><td class="mono">${esc(e.serie)}</td></tr>`).join('')}</tbody></table>`;
+    <tbody>${t.equipamentos.map((e,i)=>`<tr><td style="color:var(--txt-3)">${i+1}</td><td><b>${esc(e.desc)}</b>${isPerifericoSemInv(e.desc)?' <span class="chip" style="font-size:9.5px">periférico</span>':''}</td><td>${esc(e.marca)}</td><td class="mono">${esc(e.inv||'—')}</td><td class="mono">${esc(e.serie||'—')}</td></tr>`).join('')}</tbody></table>`;
   $('drPrint').onclick=()=>imprimirTermo(t);
   $('drView').onclick=()=>visualizarTermo(t);
   $('drEdit').hidden=!g; $('drExc').hidden=!g;
@@ -563,8 +610,8 @@ function limparLogo(){ try{ localStorage.removeItem(K_LOGO); }catch(e){} resolve
 function verExemplo(tipo,qtd){
   const todos=[
     {desc:'NOTEBOOK LENOVO THINKPAD E14 GEN 6',marca:'LENOVO',inv:'046428',serie:'PE0FDJYV'},
-    {desc:'MONITOR LENOVO THINKVISION 23,8"',marca:'LENOVO',inv:'046418',serie:'VAG69387'},
-    {desc:'DESKTOP LENOVO M75s GEN 2',marca:'LENOVO',inv:'046506',serie:'PE0BF32L'},
+    {desc:'MOUSE LOGITECH MX MASTER 3S',marca:'LOGITECH',inv:'',serie:''},
+    {desc:'TECLADO MECÂNICO REDRAGON K552',marca:'REDRAGON',inv:'',serie:''},
     {desc:'MONITOR DELL P2222H 22"',marca:'DELL',inv:'036480',serie:'39T-0C8L-A01'}
   ];
   visualizarTermo({ idTermo:'EXEMPLO', id:'998059', colaborador:'COLABORADOR DE EXEMPLO', loja:'GPM', tipo,
@@ -594,7 +641,7 @@ function exportarCSV(){
   const cab=['Chamado','Colaborador','Loja','Tipo','Equipamentos','Inventarios','Series','Gerado por','Login','Criado em','Editado em','ID Termo'];
   const rows=l.map(t=>[t.id,t.colaborador,t.loja,t.tipo,
     t.equipamentos.map(e=>e.desc+' ('+e.marca+')').join(' | '),
-    t.equipamentos.map(e=>e.inv).join(' | '), t.equipamentos.map(e=>e.serie).join(' | '),
+    t.equipamentos.map(e=>e.inv||'—').join(' | '), t.equipamentos.map(e=>e.serie||'—').join(' | '),
     t.tecnico,t.loginTecnico,dh(t.criadoEm),t.atualizadoEm?dh(t.atualizadoEm):'',t.idTermo]);
   const csv=[cab,...rows].map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(';')).join('\r\n');
   const u=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
