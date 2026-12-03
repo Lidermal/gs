@@ -115,7 +115,7 @@ body{background:#e8e8e8;-webkit-print-color-adjust:exact;print-color-adjust:exac
   <svg class="vec" style="z-index:78;left:151.73px;top:83.99px" width="520.24" height="2.96" viewBox="151.73 83.99 520.24 2.96"><path d="M152.7 85.9H671V85H152.7Z" fill="#000000" fill-rule="evenodd"/></svg>
   <svg class="vec" style="z-index:250;left:558.07px;top:118.11px" width="67.31" height="2.96" viewBox="558.07 118.11 67.31 2.96"><path d="M559.1 120.1H624.4V119.1H559.1Z" fill="#000000" fill-rule="evenodd"/></svg>
 
-  <div class="c0 t" style="z-index:3;transform:matrix(1,0,0,1,142.65,73.11)"> TERMO DE RESPONSABILIDADE DE USO E GUARDA DOS EQUIPAMENTOS CORPORATIVOS</div>
+  <div class="c0 t" style="z-index:3;transform:matrix(1,0,0,1,112.65,73.11)"> TERMO DE RESPONSABILIDADE DE USO E GUARDA DOS EQUIPAMENTOS CORPORATIVOS</div>
   <div class="c3 t" style="z-index:233;transform:matrix(1,0,0,1,559.07,106.03)">Termo Nr. {{ID_CHAMADO}} </div>
 
   <div class="c2 t" style="z-index:252;transform:matrix(1,0,0,1,48.03,174.21)">IDENTIFICAÇÃO DO COLABORADOR (A)</div>
