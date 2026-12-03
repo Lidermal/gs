@@ -17,7 +17,14 @@ function dh(iso){ if(!iso) return '—'; const d=new Date(iso); if(isNaN(d)) ret
 function diaLocal(iso){ const d=new Date(iso); if(isNaN(d)) return ''; return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
 const isGestao = n => n==='Coordenação GS'||n==='Gerência GS';
 
-/* ─── PERMISSÃO ─── */
+/* ─── [CORREÇÃO CRÍTICA] Detecta periféricos ─── */
+function isPerifericoSemInv(desc) {
+  if (!desc) return false;
+  const d = String(desc).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  // mouse, teclado, mous (sem acento), teclado sem acento
+  return /\bmouse\b/.test(d) || /\bteclado\b/.test(d) || /\bmous\b/.test(d) || /\bteclad\b/.test(d);
+}
+
 const podeGerir = t => {
   if (!usuario) return false;
   if (isGestao(usuario.nivel)) return true;
@@ -26,12 +33,6 @@ const podeGerir = t => {
   return false;
 };
 const achar = id => termos.find(t=>t.idTermo===id);
-
-/* ─── [ALTERAÇÃO] Detecta periféricos que não precisam de inventário ─── */
-function isPerifericoSemInv(desc) {
-  const d = norm(desc);
-  return /\bmouse\b/.test(d) || /\bteclado\b/.test(d) || /\bmous\b/.test(d);
-}
 
 /* ─── LOGO ─── */
 const LOGO_SVG="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Cpath d='M16 18h32v8H37v22H27V26H16z' fill='%233b82f6'/%3E%3Ccircle cx='47' cy='45' r='5' fill='%2306b6d4'/%3E%3C/svg%3E";
@@ -319,7 +320,7 @@ function abrirForm(tipo,idTermo){
   ver('viewForm'); navOn(''); setTimeout(()=>$('fChamado').focus(),80);
 }
 
-/* ─── [ALTERAÇÃO] Adiciona equipamento com placeholders dinâmicos ─── */
+/* ─── [CORREÇÃO] Adiciona equipamento com detecção de periférico ─── */
 function addEq(d){
   const w=$('eqWrap');
   if(w.children.length>=MAX_EQ){ toast('warn','Limite atingido','Máximo de 4 equipamentos por termo.'); return; }
@@ -343,7 +344,7 @@ function addEq(d){
     div.querySelector('.eq-inv').value=d.inv||''; div.querySelector('.eq-serie').value=d.serie||''; }
   w.appendChild(div);
 
-  /* [ALTERAÇÃO] Detecta mouse/teclado na descrição e ajusta placeholders + obrigatoriedade */
+  /* Detecta periférico em tempo real */
   const descInput = div.querySelector('.eq-desc');
   const invInput = div.querySelector('.eq-inv');
   const serieInput = div.querySelector('.eq-serie');
@@ -353,7 +354,6 @@ function addEq(d){
     invInput.placeholder = eh ? 'Inventário (opcional)' : 'Inventário T.I *';
     serieInput.placeholder = eh ? 'Série (opcional)' : 'Número de série *';
     hint.hidden = !eh;
-    /* remove invalid se estava marcado */
     if (eh) { invInput.parentElement.classList.remove('invalid'); serieInput.parentElement.classList.remove('invalid'); }
   }
   descInput.addEventListener('input', ajustarPeriferico);
@@ -377,7 +377,7 @@ function mover(card,delta){
   w.insertBefore(card, delta>0?cs[j].nextSibling:cs[j]); renumerar();
 }
 
-/* ─── [ALTERAÇÃO] Coleta com validação condicional ─── */
+/* ─── [CORREÇÃO CRÍTICA] Coleta com validação condicional ─── */
 function coletar(){
   let ok=true;
   ['fChamado','fColab','fLoja'].forEach(id=>{ const el=$(id); if(!el.value.trim()){ el.parentElement.classList.add('invalid'); ok=false; } });
@@ -401,7 +401,6 @@ function coletar(){
       if(!o.inv){ invInput.parentElement.classList.add('invalid'); ok=false; }
       if(!o.serie){ serieInput.parentElement.classList.add('invalid'); ok=false; }
     } else {
-      /* remove invalid visual caso o usuário tenha digitado e apagado */
       invInput.parentElement.classList.remove('invalid');
       serieInput.parentElement.classList.remove('invalid');
     }
