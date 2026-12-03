@@ -2,16 +2,16 @@
 const API_URL = 'https://script.google.com/macros/s/AKfycbyv6rztF_a5ePHzRhzCMJDawDOHhF-le_3MgvoeMY2WUGjVRQBPmt2cSuV6Mp71MGnpUQ/exec';
 const LOGO_FORCADA = '';
 const MAX_EQ = 4;
-const K_USER = 'prog_user', K_LAST = 'prog_last', K_LOGO = 'prog_logo', K_LOCAL = 'prog_termos_local';
+const K_USER='prog_user', K_LAST='prog_last', K_LOGO='prog_logo', K_LOCAL='prog_termos_local';
 
-let usuario = null, termos = [], tipoAtual = 'voke', vistaAtual = 'todos', modoLocal = false;
-let sortCampo = 'criadoEm', sortDir = -1, selecionados = new Set(), lixeira = null, undoTimer = null, recAlvo = null, logoUrl = null;
+let usuario=null, termos=[], tipoAtual='voke', vistaAtual='todos', modoLocal=false;
+let sortCampo='criadoEm', sortDir=-1, selecionados=new Set(), lixeira=null, undoTimer=null, recAlvo=null, logoUrl=null;
 
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => String(n).padStart(2,'0');
 const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-const uid = () => 'T-' + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const uid = () => 'T-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function dh(iso){ if(!iso) return '—'; const d=new Date(iso); if(isNaN(d)) return '—';
   return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 function diaLocal(iso){ const d=new Date(iso); if(isNaN(d)) return ''; return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
@@ -20,29 +20,30 @@ const podeGerir = t => (t.loginTecnico && usuario && t.loginTecnico===usuario.lo
 const achar = id => termos.find(t=>t.idTermo===id);
 
 /* ─── LOGO ─── */
-const LOGO_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Cpath d='M16 18h32v8H37v22H27V26H16z' fill='%233b82f6'/%3E%3Ccircle cx='47' cy='45' r='5' fill='%2306b6d4'/%3E%3C/svg%3E";
+const LOGO_SVG="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Cpath d='M16 18h32v8H37v22H27V26H16z' fill='%233b82f6'/%3E%3Ccircle cx='47' cy='45' r='5' fill='%2306b6d4'/%3E%3C/svg%3E";
 function logoCandidatos(){
-  const base = location.pathname.replace(/[^/]*$/,'');
-  const nomes = ['logo.png','Logo.png','logo.PNG','logo.svg','logo.jpg','logo.jpeg','logo.webp','favicon.png','ti.png'];
-  const pastas = ['', base, './', '/', '../', 'prog/', '/prog/', '../prog/', 'assets/', 'img/', 'images/', '/assets/'];
-  const out = []; if (LOGO_FORCADA) out.push(LOGO_FORCADA);
+  const base=location.pathname.replace(/[^/]*$/,'');
+  const nomes=['logo.png','Logo.png','logo.PNG','logo.svg','logo.jpg','logo.jpeg','logo.webp','favicon.png','ti.png'];
+  const pastas=['',base,'./','/','../','prog/','/prog/','../prog/','assets/','img/','images/','/assets/'];
+  const out=[]; if(LOGO_FORCADA) out.push(LOGO_FORCADA);
   pastas.forEach(p=>nomes.forEach(n=>{const u=p+n; if(!out.includes(u)) out.push(u);}));
   return out;
 }
 function aplicarLogo(url){
-  logoUrl = url;
+  logoUrl=url;
   document.querySelectorAll('[data-logo]').forEach(img=>{ img.onerror=()=>{img.onerror=null;img.src=LOGO_SVG;}; img.src=url; });
   const f=$('favicon'); if(f) f.href=url;
+  if(window.TermosModelos) window.TermosModelos.definirLogo(url);
 }
-const logoLocal = () => { try { return localStorage.getItem(K_LOGO)||''; } catch(e){ return ''; } };
+const logoLocal=()=>{ try{ return localStorage.getItem(K_LOGO)||''; }catch(e){ return ''; } };
 function resolverLogo(){
-  const env = logoLocal();
-  if (env) { aplicarLogo(env); return Promise.resolve(env); }
-  const c = logoCandidatos();
+  const env=logoLocal();
+  if(env){ aplicarLogo(env); return Promise.resolve(env); }
+  const c=logoCandidatos();
   return new Promise(res=>{
     let i=0;
     const t=()=>{
-      if(i>=c.length){ aplicarLogo(LOGO_SVG); logoUrl=null; return res(null); }
+      if(i>=c.length){ aplicarLogo(LOGO_SVG); logoUrl=null; if(window.TermosModelos) TermosModelos.definirLogo(LOGO_SVG); return res(null); }
       const u=c[i++], p=u+(u.includes('?')?'&':'?')+'v='+Date.now();
       const im=new Image();
       im.onload=()=>{ if(im.naturalWidth>1){ aplicarLogo(p); res(u); } else t(); };
@@ -63,8 +64,8 @@ function toast(tipo,titulo,texto){
 }
 function msg(el,t,txt){ el.className='msg '+t; el.textContent=txt; el.hidden=!txt; }
 
-/* ─── SEED (base real da DTI) ─── */
-const SEED = [
+/* ─── BASE LOCAL (registros reais da DTI) ─── */
+const SEED=[
 ['1160487','USUARIO - GPM','GPM','Janaelson','02/06/2026, 16:03:31','voke',[['NOTEBOOK THINKPAD E14 GEN6','LENOVO','046428','PE0FDJYV']]],
 ['1141851','SUPERVISÃO - ECM','ECM','Janaelson','03/06/2026, 17:17:58','voke',[['NOTEBOOK LENOVO E14 RYZEN5-7535U/16GB/256GBSS','LENOVO','046429','PE0FDK38']]],
 ['1141851','SUPERVISÃO - ECM','ECM','Janaelson','03/06/2026, 17:20:09','voke',[['NOTEBOOK LENOVO E14 RYZEN5-7535U/16GB/256GBSS','LENOVO','046422','PE0FDJY2']]],
@@ -79,7 +80,6 @@ const SEED = [
 ['1203125','DGO','DGO','Janaelson','15/07/2026, 15:00:47','voke',[['DESKTOP M75q GEN5','LENOVO','046877','PE0DZPZW'],['MONITOR 23" E24-40','LENOVO','046852','VAG69503']]],
 ['1190273','JACIARA - PAM','PAM','João Lucas','04/08/2026, 20:04:55','voke',[['ThinkCentre M70q Gen4 12E4','Lenovo','042033','PE0CYME0']]],
 ['1226402','IMOVEIS','IMV','David','05/08/2026, 11:04:51','voke',[['CSAIMVNOT004','LENOVO','037135','PE0CAHJW']]],
-['1226402','IMOVEIS','IMV','David','05/08/2026, 11:06:51','voke',[['NOTEBOOK THINKPAD','LENOVO','037135','PE0CAHJW']]],
 ['1226402','IMOVEIS','TEZ','David','06/08/2026, 09:39:31','imv',[['NOTEBOOK LENOVO THINKPAD','LENOVO','037135','PE0CAHJW']]],
 ['1236725','DANIEL - PUB','PUB','João Lucas','19/08/2026, 20:03:14','voke',[['Monitor ThinkVision E24-40','LENOVO','047171','VAG50920'],['Desktop ThinkCentre M75s Gen 2','LENOVO','047170','PE0BE8QQ']]],
 ['1253473','ERISNALDO-ZED','ZED','RODRIGO','15/09/2026, 08:14:14','voke',[['NOTEBOOK THINKPAD E14 GEN5','LENOVO','040504','PE0D9Z3X']]],
@@ -103,40 +103,37 @@ const SEED = [
 ['1294279','Estagiário','IMV','David','25/11/2026, 17:42:46','imv',[['MONITOR THINKVISION','THINKVISION','048429','J40G02N608A42'],['HP PRO MINI 40C G9','HP','048428','BRJ6113JFG']]]
 ];
 function brIso(s){ const m=String(s).match(/(\d{2})\/(\d{2})\/(\d{4}),\s*(\d{2}):(\d{2}):(\d{2})/);
-  return m ? new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5],+m[6]).toISOString() : new Date().toISOString(); }
+  return m?new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5],+m[6]).toISOString():new Date().toISOString(); }
 function seedTermos(){
-  return SEED.map((r,i)=>({ idTermo:'MIG-'+String(i+1).padStart(4,'0'), id:r[0], colaborador:r[1], loja:r[2],
-    tecnico:r[3], loginTecnico:'', criadoEm:brIso(r[4]), atualizadoEm:'', editadoPor:'', tipo:r[5], origem:'MIGRADO',
-    equipamentos:r[6].map(e=>({desc:e[0],marca:e[1],inv:e[2],serie:e[3]})) }))
+  return SEED.map((r,i)=>({idTermo:'MIG-'+String(i+1).padStart(4,'0'),id:r[0],colaborador:r[1],loja:r[2],
+    tecnico:r[3],loginTecnico:'',criadoEm:brIso(r[4]),atualizadoEm:'',editadoPor:'',tipo:r[5],origem:'MIGRADO',
+    equipamentos:r[6].map(e=>({desc:e[0],marca:e[1],inv:e[2],serie:e[3]}))}))
     .sort((a,b)=>String(b.criadoEm).localeCompare(String(a.criadoEm)));
 }
-const salvarLocal = () => { try { localStorage.setItem(K_LOCAL, JSON.stringify(termos)); } catch(e){} };
+const salvarLocal=()=>{ try{ localStorage.setItem(K_LOCAL,JSON.stringify(termos)); }catch(e){} };
 
 /* ─── API ─── */
-async function api(action, dados={}){
+async function api(action,dados={}){
   const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),25000);
   let resp;
-  try { resp=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...dados}),signal:ctrl.signal,redirect:'follow'}); }
+  try{ resp=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...dados}),signal:ctrl.signal,redirect:'follow'}); }
   catch(e){ clearTimeout(t); throw new Error(e.name==='AbortError'?'Servidor não respondeu em 25s.':'Sem conexão com o Apps Script.'); }
   clearTimeout(t);
   const txt=await resp.text();
-  try { return JSON.parse(txt); } catch(_){
+  try{ return JSON.parse(txt); }catch(_){
     if(/accounts\.google|ServiceLogin|<html/i.test(txt)) throw new Error('A implantação devolveu a tela de login do Google. Defina "Quem pode acessar" = Qualquer pessoa e publique uma Nova versão.');
     throw new Error('Resposta inválida (HTTP '+resp.status+').');
   }
 }
-
 async function testarConexao(){
   const b=$('diagBox'); b.hidden=false; b.innerHTML='<b>Testando…</b>';
-  try {
-    const r=await api('ping');
-    if(!r.success) throw new Error(r.message||'Falha');
+  try{
+    const r=await api('ping'); if(!r.success) throw new Error(r.message||'Falha');
     const ab=r.abas||{};
     b.innerHTML=`<span class="ok">✓ Conectado</span> · versão <b>${esc(r.versao||'antiga')}</b><br>Planilha: <b>${esc(r.planilha||'')}</b><br>`+
-      Object.keys(ab).map(k=>`${ab[k]===null?'<span class="bad">✗</span>':'<span class="ok">✓</span>'} ${k}: <b>${ab[k]===null?'ausente':ab[k]}</b>`).join('<br>')+
-      `<br>Logo: <b>${logoUrl?esc(logoUrl):'ícone provisório'}</b>`;
+      Object.keys(ab).map(k=>`${ab[k]===null?'<span class="bad">✗</span>':'<span class="ok">✓</span>'} ${k}: <b>${ab[k]===null?'ausente':ab[k]}</b>`).join('<br>');
     toast('ok','Banco conectado','Termos: '+(ab.Termos??0)+' registro(s).');
-  } catch(e){ b.innerHTML=`<span class="bad">✗ ${esc(e.message)}</span>`; toast('err','Falha na conexão',e.message); }
+  }catch(e){ b.innerHTML=`<span class="bad">✗ ${esc(e.message)}</span>`; toast('err','Falha na conexão',e.message); }
 }
 
 /* ─── AUTH ─── */
@@ -152,15 +149,15 @@ async function fazerLogin(ev){
   if(!login||!senha){ msg($('loginMsg'),'err','Informe login e senha.'); return; }
   const btn=$('btnLogin'); btn.disabled=true; $('loginText').innerHTML='<span class="spin"></span> Autenticando…';
   msg($('loginMsg'),'err','');
-  try {
+  try{
     const r=await api('login',{login,senha});
     if(!r.success){ msg($('loginMsg'),'err',r.message||'Credenciais incorretas.'); return; }
     usuario=r.user; modoLocal=false;
     localStorage.setItem(K_USER,JSON.stringify(usuario)); localStorage.setItem(K_LAST,login);
     $('loginSenha').value=''; toast('ok','Bem-vindo, '+usuario.nome+'!','Sessão iniciada com '+usuario.nivel+'.');
     entrar();
-  } catch(e){ msg($('loginMsg'),'err',e.message+' Você pode usar o Modo local para testar.'); }
-  finally { btn.disabled=false; $('loginText').innerHTML='Entrar <i class="fa-solid fa-arrow-right-to-bracket"></i>'; }
+  }catch(e){ msg($('loginMsg'),'err',e.message+' Você pode usar o Modo local para testar.'); }
+  finally{ btn.disabled=false; $('loginText').innerHTML='Entrar <i class="fa-solid fa-arrow-right-to-bracket"></i>'; }
 }
 async function fazerCadastro(ev){
   ev.preventDefault();
@@ -172,14 +169,14 @@ async function fazerCadastro(ev){
   if(senha.length<4){ msg($('regMsg'),'err','A senha precisa de pelo menos 4 caracteres.'); return; }
   const btn=$('btnRegister'); btn.disabled=true; $('regText').innerHTML='<span class="spin"></span> Cadastrando…';
   msg($('regMsg'),'err','');
-  try {
+  try{
     const r=await api('register',{nome,sobrenome,equipe,nivel,senha});
     if(!r.success){ msg($('regMsg'),'err',r.message); return; }
     msg($('regMsg'),'ok','Cadastro realizado! Seu login é '+r.login);
     toast('ok','Conta criada','Use o login '+r.login+'.'); $('regSenha').value='';
     setTimeout(()=>{ trocarAuth('login'); $('loginUser').value=r.login; $('loginSenha').focus(); },900);
-  } catch(e){ msg($('regMsg'),'err',e.message); }
-  finally { btn.disabled=false; $('regText').innerHTML='<i class="fa-solid fa-id-card"></i> Cadastrar'; }
+  }catch(e){ msg($('regMsg'),'err',e.message); }
+  finally{ btn.disabled=false; $('regText').innerHTML='<i class="fa-solid fa-id-card"></i> Cadastrar'; }
 }
 function entrarLocal(){
   usuario={nome:'Janaelson',sobrenome:'Silva',login:'janaelson.silva',nivel:'Suporte N1',equipe:'Anna'};
@@ -192,30 +189,30 @@ function entrar(){
   $('liveTag').className='live'+(modoLocal?' local':'');
   $('liveTag').innerHTML='<i></i> '+(modoLocal?'Local':'Ao vivo');
   $('bannerLocal').hidden=!modoLocal;
-  irPainel(); carregarTermos(true); verificarModelos();
+  irPainel(); carregarTermos(true);
 }
 function logout(){
   localStorage.removeItem(K_USER); usuario=null; termos=[]; selecionados.clear();
   fecharDrawer(); esconderUndo();
-  $('topbar').hidden=true; $('app').hidden=true; $('bannerLocal').hidden=true; $('bannerModelo').hidden=true;
+  $('topbar').hidden=true; $('app').hidden=true; $('bannerLocal').hidden=true;
   $('authView').hidden=false; $('loginUser').value=localStorage.getItem(K_LAST)||''; trocarAuth('login');
   toast('info','Sessão encerrada','Até a próxima!');
 }
 async function tentarOnline(){
-  try { const r=await api('ping'); if(!r.success) throw new Error(r.message);
+  try{ const r=await api('ping'); if(!r.success) throw new Error(r.message);
     modoLocal=false; toast('ok','Base disponível','Recarregando da planilha central.'); entrar();
-  } catch(e){ toast('err','Ainda offline',e.message); }
+  }catch(e){ toast('err','Ainda offline',e.message); }
 }
 async function restaurarSessao(){
   const b=localStorage.getItem(K_USER); $('loginUser').value=localStorage.getItem(K_LAST)||'';
   if(!b) return;
-  try {
+  try{
     const s=JSON.parse(b);
-    if(s.login==='janaelson.silva' && localStorage.getItem(K_LOCAL)){ usuario=s; modoLocal=true; entrar(); return; }
+    if(localStorage.getItem(K_LOCAL) && s.login==='janaelson.silva'){ usuario=s; modoLocal=true; entrar(); return; }
     const r=await api('getUser',{login:s.login});
     if(!r.success) throw new Error();
     usuario={...s,...r.user}; modoLocal=false; localStorage.setItem(K_USER,JSON.stringify(usuario)); entrar();
-  } catch(_){ localStorage.removeItem(K_USER); }
+  }catch(_){ localStorage.removeItem(K_USER); }
 }
 
 /* ─── RECUPERAR ─── */
@@ -227,10 +224,10 @@ function buscarUsuariosRec(){
   clearTimeout(recTimer); const q=$('recBusca').value.trim();
   if(q.length<2){ $('recLista').innerHTML=''; return; }
   recTimer=setTimeout(async()=>{
-    try {
+    try{
       const r=await api('searchUsers',{query:q}); const us=r.users||[];
-      $('recLista').innerHTML = us.length ? us.map(u=>`<button type="button" class="rec-item" onclick="escolherRec('${esc(u.login)}','${esc(u.nome)}')"><i class="fa-solid fa-circle-user"></i><div><b>${esc(u.nome)}</b><small>${esc(u.login)}</small></div></button>`).join('') : '<p class="empty" style="padding:18px">Nenhum usuário encontrado.</p>';
-    } catch(e){ $('recLista').innerHTML=`<p class="msg err">${esc(e.message)}</p>`; }
+      $('recLista').innerHTML=us.length?us.map(u=>`<button type="button" class="rec-item" onclick="escolherRec('${esc(u.login)}','${esc(u.nome)}')"><i class="fa-solid fa-circle-user"></i><div><b>${esc(u.nome)}</b><small>${esc(u.login)}</small></div></button>`).join(''):'<p class="empty" style="padding:18px">Nenhum usuário encontrado.</p>';
+    }catch(e){ $('recLista').innerHTML=`<p class="msg err">${esc(e.message)}</p>`; }
   },320);
 }
 function escolherRec(login,nome){
@@ -243,30 +240,33 @@ async function salvarNovaSenha(){
   if(a.length<4){ msg($('recMsg'),'err','Mínimo 4 caracteres.'); return; }
   if(a!==b){ msg($('recMsg'),'err','As senhas não coincidem.'); return; }
   const btn=$('btnRecSalvar'); btn.disabled=true;
-  try {
+  try{
     const r=await api('resetPassword',{login:recAlvo,novaSenha:a});
     if(!r.success){ msg($('recMsg'),'err',r.message); return; }
     toast('ok','Senha redefinida','Já pode entrar.'); fecharRecuperar(); trocarAuth('login');
     $('loginUser').value=recAlvo; $('loginSenha').focus();
-  } catch(e){ msg($('recMsg'),'err',e.message); } finally { btn.disabled=false; }
+  }catch(e){ msg($('recMsg'),'err',e.message); } finally{ btn.disabled=false; }
 }
 
 /* ─── DADOS ─── */
 async function carregarTermos(silencioso){
   if(!usuario) return;
   if(modoLocal){
-    try { const s=localStorage.getItem(K_LOCAL); termos = s ? JSON.parse(s) : seedTermos(); }
+    try{ const s=localStorage.getItem(K_LOCAL); termos=s?JSON.parse(s):seedTermos(); }
     catch(_){ termos=seedTermos(); }
     salvarLocal(); depoisDeCarregar(silencioso); return;
   }
-  try {
+  try{
     const r=await api('termoListar',{login:usuario.login});
     if(!r.success){
-      if(/não encontrada/i.test(r.message||'')){ modoLocal=true; $('bannerLocal').hidden=false; termos=seedTermos(); salvarLocal(); depoisDeCarregar(true); toast('warn','Apps Script desatualizado','Publice uma Nova versão. Enquanto isso, modo local.'); return; }
+      if(/não encontrada/i.test(r.message||'')){
+        modoLocal=true; $('bannerLocal').hidden=false; termos=seedTermos(); salvarLocal(); depoisDeCarregar(true);
+        toast('warn','Apps Script desatualizado','Publique uma Nova versão. Enquanto isso, modo local.'); return;
+      }
       if(!silencioso) toast('err','Erro',r.message); return;
     }
     termos=r.termos||[]; depoisDeCarregar(silencioso);
-  } catch(e){
+  }catch(e){
     modoLocal=true; $('bannerLocal').hidden=false; termos=seedTermos(); salvarLocal(); depoisDeCarregar(true);
     if(!silencioso) toast('warn','Sem conexão','Modo local ativado com a base da DTI.');
   }
@@ -282,7 +282,7 @@ function ver(id){ ['viewPainel','viewForm','viewHist','viewArq'].forEach(v=>$(v)
 function navOn(id){ $('navPainel').classList.toggle('on',id==='viewPainel'); $('navHist').classList.toggle('on',id==='viewHist'); $('navArq').classList.toggle('on',id==='viewArq'); }
 function irPainel(){ ver('viewPainel'); navOn('viewPainel'); renderPainel(); }
 function irHistorico(){ ver('viewHist'); navOn('viewHist'); renderTabela(); }
-function irArquivos(){ ver('viewArq'); navOn('viewArq'); renderArquivos(); }
+function irArquivos(){ ver('viewArq'); navOn('viewArq'); renderSistema(); }
 
 /* ─── PAINEL ─── */
 function renderPainel(){
@@ -293,19 +293,19 @@ function renderPainel(){
   $('stMeus').textContent=termos.filter(t=>t.loginTecnico===usuario.login).length;
   $('stEquip').textContent=termos.reduce((s,t)=>s+(t.equipamentos?.length||0),0);
   const rec=termos.slice(0,6);
-  $('recentes').innerHTML = rec.length ? rec.map(t=>`
+  $('recentes').innerHTML=rec.length?rec.map(t=>`
     <div class="rec-row"><div class="info">
       <b>#${esc(t.id)} — ${esc(t.colaborador)} <span class="tag ${t.tipo==='imv'?'t-imv':'t-voke'}">${esc(t.tipo.toUpperCase())}</span></b>
       <small>${esc(t.loja)} · ${esc(t.tecnico||'—')} · ${dh(t.criadoEm)} · ${t.equipamentos.length} item(ns)</small></div>
       <div class="acoes">
         <button class="ib ib-v" title="Detalhes" onclick="abrirDrawer('${esc(t.idTermo)}')"><i class="fa-solid fa-eye"></i></button>
         <button class="ib ib-p" title="Imprimir" onclick="imprimirPorId('${esc(t.idTermo)}')"><i class="fa-solid fa-print"></i></button>
-      </div></div>`).join('') : '<p class="empty"><i class="fa-solid fa-folder-open"></i>Nenhum termo ainda.</p>';
+      </div></div>`).join(''):'<p class="empty"><i class="fa-solid fa-folder-open"></i>Nenhum termo ainda.</p>';
 }
 
 /* ─── FORMULÁRIO ─── */
 function abrirForm(tipo,idTermo){
-  tipoAtual = tipo==='imv'?'imv':'voke';
+  tipoAtual=tipo==='imv'?'imv':'voke';
   $('editId').value=idTermo||''; $('eqWrap').innerHTML='';
   ['fChamado','fColab','fLoja'].forEach(i=>{ $(i).value=''; $(i).parentElement.classList.remove('invalid'); });
   const badge=$('formBadge');
@@ -316,7 +316,7 @@ function abrirForm(tipo,idTermo){
     $('salvarText').innerHTML='<i class="fa-solid fa-check"></i> Salvar alterações';
     $('fChamado').value=t.id; $('fColab').value=t.colaborador; $('fLoja').value=t.loja;
     t.equipamentos.forEach(e=>addEq(e));
-  } else {
+  }else{
     $('formTitulo').innerHTML=`<i class="fa-solid fa-file-signature"></i> Novo termo — ${tipoAtual==='imv'?'IMV':'Voke'}`;
     $('salvarText').innerHTML='<i class="fa-solid fa-print"></i> Gerar e imprimir';
     addEq();
@@ -348,15 +348,18 @@ function addEq(d){
 }
 function renumerar(){
   const cs=[...document.querySelectorAll('#eqWrap [data-eq]')];
-  cs.forEach((c,i)=>{ c.querySelector('.eq-top b').innerHTML=`<i class="fa-solid fa-grip-vertical eq-grip"></i> Equipamento #${i+1}`;
+  cs.forEach((c,i)=>{
+    c.querySelector('.eq-top b').innerHTML=`<i class="fa-solid fa-grip-vertical eq-grip"></i> Equipamento #${i+1}`;
     c.querySelector('[data-rm]').hidden=cs.length===1;
-    c.querySelector('[data-up]').disabled=i===0; c.querySelector('[data-down]').disabled=i===cs.length-1; });
+    c.querySelector('[data-up]').disabled=i===0;
+    c.querySelector('[data-down]').disabled=i===cs.length-1;
+  });
   $('eqCount').textContent=cs.length+'/'+MAX_EQ; $('btnAddEq').disabled=cs.length>=MAX_EQ;
 }
 function mover(card,delta){
   const w=$('eqWrap'), cs=[...w.children], i=cs.indexOf(card), j=i+delta;
   if(j<0||j>=cs.length) return;
-  w.insertBefore(card, delta>0 ? cs[j].nextSibling : cs[j]); renumerar();
+  w.insertBefore(card, delta>0?cs[j].nextSibling:cs[j]); renumerar();
 }
 function coletar(){
   let ok=true;
@@ -388,21 +391,22 @@ function checarChamado(){
 }
 function previewForm(){
   const d=coletar(); if(!d) return;
-  visualizarTermo({ ...d, idTermo:$('editId').value||'PREVIEW', tecnico:usuario.nome+' '+usuario.sobrenome,
-    loginTecnico:usuario.login, criadoEm:new Date().toISOString(), atualizadoEm:'', editadoPor:'', origem:'SISTEMA' });
+  visualizarTermo({...d,idTermo:$('editId').value||'PREVIEW',tecnico:usuario.nome+' '+usuario.sobrenome,
+    loginTecnico:usuario.login,criadoEm:new Date().toISOString(),atualizadoEm:'',editadoPor:'',origem:'SISTEMA'});
 }
 async function salvar(ev){
   ev.preventDefault();
   const dados=coletar(); if(!dados) return;
   const idTermo=$('editId').value, btn=$('btnSalvar'), orig=$('salvarText').innerHTML;
   btn.disabled=true; $('salvarText').innerHTML='<span class="spin"></span> Salvando…';
-  try {
+  try{
     if(modoLocal){
       if(idTermo){
         const i=termos.findIndex(t=>t.idTermo===idTermo);
         termos[i]={...termos[i],...dados,atualizadoEm:new Date().toISOString(),editadoPor:usuario.login};
-        toast('ok','Termo atualizado','Chamado #'+dados.id+' salvo.'); salvarLocal(); depoisDeCarregar(true); irHistorico();
-      } else {
+        salvarLocal(); depoisDeCarregar(true); irHistorico();
+        toast('ok','Termo atualizado','Chamado #'+dados.id+' salvo.');
+      }else{
         const novo={idTermo:uid(),...dados,tecnico:usuario.nome+' '+usuario.sobrenome,loginTecnico:usuario.login,
           criadoEm:new Date().toISOString(),atualizadoEm:'',editadoPor:'',origem:'SISTEMA'};
         termos.unshift(novo); salvarLocal(); depoisDeCarregar(true); irPainel();
@@ -410,18 +414,18 @@ async function salvar(ev){
       }
       return;
     }
-    const r = idTermo ? await api('termoAtualizar',{login:usuario.login,idTermo,...dados})
-                      : await api('termoSalvar',{login:usuario.login,...dados});
+    const r=idTermo?await api('termoAtualizar',{login:usuario.login,idTermo,...dados})
+                   :await api('termoSalvar',{login:usuario.login,...dados});
     if(!r.success){ toast('err','Não foi possível salvar',r.message); return; }
     if(idTermo){
       const i=termos.findIndex(t=>t.idTermo===idTermo); if(i>-1) termos[i]=r.termo;
-      toast('ok','Termo atualizado','Chamado #'+r.termo.id+' salvo.'); depoisDeCarregar(true); irHistorico();
-    } else {
+      depoisDeCarregar(true); irHistorico(); toast('ok','Termo atualizado','Chamado #'+r.termo.id+' salvo.');
+    }else{
       termos.unshift(r.termo); depoisDeCarregar(true); irPainel();
       toast('ok','Termo registrado','#'+r.termo.id+' gerado por '+r.termo.tecnico+'.'); imprimirTermo(r.termo);
     }
-  } catch(e){ toast('err','Falha ao salvar',e.message); }
-  finally { btn.disabled=false; $('salvarText').innerHTML=orig; }
+  }catch(e){ toast('err','Falha ao salvar',e.message); }
+  finally{ btn.disabled=false; $('salvarText').innerHTML=orig; }
 }
 
 /* ─── HISTÓRICO ─── */
@@ -499,25 +503,25 @@ function atualizarBulk(){
   const vis=filtrar().filter(podeGerir); $('chkAll').checked=vis.length>0&&vis.every(t=>selecionados.has(t.idTermo));
 }
 
-/* ─── EXCLUIR + UNDO ─── */
+/* ─── EXCLUIR + DESFAZER ─── */
 async function excluirUm(id){ await excluirLote([id]); }
 async function excluirSelecionados(){ await excluirLote([...selecionados]); }
 async function excluirLote(ids){
-  ids=ids.filter(id=>{const t=achar(id); return t&&podeGerir(t);});
+  ids=ids.filter(id=>{ const t=achar(id); return t&&podeGerir(t); });
   if(!ids.length){ toast('warn','Sem permissão','Você só pode excluir termos que gerou.'); return; }
   const removidos=ids.map(achar).filter(Boolean);
   termos=termos.filter(t=>!ids.includes(t.idTermo));
   ids.forEach(i=>selecionados.delete(i));
   fecharDrawer(); renderPainel(); renderTabela(); mostrarUndo(removidos);
   if(modoLocal){ salvarLocal(); return; }
-  try {
+  try{
     const r=await api('termoExcluir',{login:usuario.login,ids});
     if(!r.success){ termos=termos.concat(removidos); esconderUndo(); renderPainel(); renderTabela(); toast('err','Falha ao excluir',r.message); }
-  } catch(e){ termos=termos.concat(removidos); esconderUndo(); renderPainel(); renderTabela(); toast('err','Falha ao excluir',e.message); }
+  }catch(e){ termos=termos.concat(removidos); esconderUndo(); renderPainel(); renderTabela(); toast('err','Falha ao excluir',e.message); }
 }
 function mostrarUndo(rem){
   if(!rem.length) return; lixeira=rem;
-  $('undoTxt').textContent = rem.length===1?`Termo #${rem[0].id} excluído.`:`${rem.length} termos excluídos.`;
+  $('undoTxt').textContent=rem.length===1?`Termo #${rem[0].id} excluído.`:`${rem.length} termos excluídos.`;
   $('undoBar').hidden=false; clearTimeout(undoTimer); undoTimer=setTimeout(esconderUndo,12000);
 }
 function esconderUndo(){ $('undoBar').hidden=true; lixeira=null; clearTimeout(undoTimer); }
@@ -526,11 +530,11 @@ async function desfazerExclusao(){
   termos=termos.concat(lote).sort((a,b)=>String(b.criadoEm).localeCompare(String(a.criadoEm)));
   renderPainel(); renderTabela();
   if(modoLocal){ salvarLocal(); toast('ok','Restaurado',lote.length+' termo(s) de volta.'); return; }
-  try {
+  try{
     const r=await api('termoRestaurar',{login:usuario.login,termos:lote});
     if(!r.success) throw new Error(r.message);
     toast('ok','Restaurado',lote.length+' termo(s) de volta na base.');
-  } catch(e){ termos=termos.filter(t=>!lote.some(x=>x.idTermo===t.idTermo)); renderPainel(); renderTabela(); toast('err','Falha ao restaurar',e.message); }
+  }catch(e){ termos=termos.filter(t=>!lote.some(x=>x.idTermo===t.idTermo)); renderPainel(); renderTabela(); toast('err','Falha ao restaurar',e.message); }
 }
 
 /* ─── DRAWER ─── */
@@ -559,56 +563,51 @@ function abrirDrawer(id){
 function fecharDrawer(){ $('drawer').classList.remove('on'); $('scrim').classList.remove('on'); $('drawer').setAttribute('aria-hidden','true'); }
 function imprimirPorId(id){ const t=achar(id); if(t) imprimirTermo(t); }
 
-/* ─── ARQUIVOS ─── */
-async function verificarModelos(){
-  const v=await TermosModelos.resolver('voke'), i=await TermosModelos.resolver('imv');
-  $('bannerModelo').hidden=!!(v&&i);
-}
-async function renderArquivos(){
-  $('logoStatus').innerHTML = logoLocal() ? '<span class="st-ok">enviada pelo painel</span>'
-    : (logoUrl ? '<span class="st-ok">'+esc(logoUrl)+'</span>' : '<span class="st-bad">não encontrada — ícone provisório</span>');
-  for(const tipo of ['voke','imv']){
-    const el=$(tipo+'Status'); el.textContent='procurando…';
-    const r=await TermosModelos.resolver(tipo);
-    el.innerHTML = r ? `<span class="st-ok">${r.origem==='local'?'enviado pelo painel':esc(r.url)}${TermosModelos.nativo4(r.html)?' · 4 linhas':''}</span>` : '<span class="st-bad">não encontrado</span>';
-  }
+/* ─── SISTEMA ─── */
+function renderSistema(){
+  $('logoStatus').innerHTML=logoLocal()?'<span class="st-ok">enviada pelo painel</span>'
+    :(logoUrl?'<span class="st-ok">'+esc(logoUrl)+'</span>':'<span class="st-bad">não encontrada — ícone provisório</span>');
+  ['voke','imv'].forEach(tipo=>{
+    const ok=window.TermosModelos && TermosModelos.tem(tipo);
+    $(tipo+'Status').innerHTML=ok
+      ? `<span class="st-ok">embutido no sistema · ${TermosModelos.tamanho(tipo)} KB · 4 linhas</span>`
+      : '<span class="st-bad">termos-modelos.js não carregado</span>';
+  });
 }
 function enviarLogo(input){
   const f=input.files&&input.files[0]; if(!f) return;
   const rd=new FileReader();
   rd.onload=()=>{ try{ localStorage.setItem(K_LOGO,rd.result); }catch(e){ toast('err','Imagem grande','Use um arquivo menor que 1 MB.'); return; }
-    aplicarLogo(rd.result); renderArquivos(); toast('ok','Logo aplicada','Aparece no login, no topo e no favicon.'); };
+    aplicarLogo(rd.result); renderSistema(); toast('ok','Logo aplicada','No login, no topo, no favicon e no documento impresso.'); };
   rd.readAsDataURL(f); input.value='';
 }
-function limparLogo(){ try{ localStorage.removeItem(K_LOGO); }catch(e){} resolverLogo().then(renderArquivos); toast('info','Logo automática','Procurando o arquivo no servidor.'); }
-function enviarModelo(tipo,input){
-  const f=input.files&&input.files[0]; if(!f) return;
-  const rd=new FileReader();
-  rd.onload=()=>{
-    const r=TermosModelos.salvar(tipo,String(rd.result));
-    if(!r.ok){ toast('err','Arquivo inválido',r.message); return; }
-    toast('ok','Modelo carregado',(tipo==='imv'?'IMV':'Voke')+' pronto — documento preservado integralmente.');
-    renderArquivos(); verificarModelos();
-  };
-  rd.readAsText(f,'utf-8'); input.value='';
-}
-function limparModelo(tipo){ TermosModelos.limpar(tipo); renderArquivos(); verificarModelos(); toast('info','Modelo removido','Procurando no servidor.'); }
-function verExemplo(tipo){
+function limparLogo(){ try{ localStorage.removeItem(K_LOGO); }catch(e){} resolverLogo().then(renderSistema); toast('info','Logo automática','Procurando o arquivo no servidor.'); }
+function verExemplo(tipo,qtd){
+  const todos=[
+    {desc:'NOTEBOOK LENOVO THINKPAD E14 GEN 6',marca:'LENOVO',inv:'046428',serie:'PE0FDJYV'},
+    {desc:'MONITOR LENOVO THINKVISION 23,8"',marca:'LENOVO',inv:'046418',serie:'VAG69387'},
+    {desc:'DESKTOP LENOVO M75s GEN 2',marca:'LENOVO',inv:'046506',serie:'PE0BF32L'},
+    {desc:'MONITOR DELL P2222H 22"',marca:'DELL',inv:'036480',serie:'39T-0C8L-A01'}
+  ];
   visualizarTermo({ idTermo:'EXEMPLO', id:'998059', colaborador:'COLABORADOR DE EXEMPLO', loja:'GPM', tipo,
     tecnico:usuario?usuario.nome+' '+usuario.sobrenome:'DTI', loginTecnico:'', criadoEm:new Date().toISOString(),
-    atualizadoEm:'', editadoPor:'', origem:'SISTEMA',
-    equipamentos:[
-      {desc:'NOTEBOOK LENOVO THINKPAD E14 GEN 6',marca:'LENOVO',inv:'046428',serie:'PE0FDJYV'},
-      {desc:'MONITOR LENOVO THINKVISION 23,8"',marca:'LENOVO',inv:'046418',serie:'VAG69387'},
-      {desc:'DESKTOP LENOVO M75s GEN 2',marca:'LENOVO',inv:'046506',serie:'PE0BF32L'},
-      {desc:'MONITOR DELL P2222H 22"',marca:'DELL',inv:'036480',serie:'39T-0C8L-A01'}
-    ]});
+    atualizadoEm:'', editadoPor:'', origem:'SISTEMA', equipamentos:todos.slice(0,qtd||4) });
 }
-async function diagnosticarArquivos(){
-  const b=$('arqDiag'); b.innerHTML='<p class="empty"><i class="fa-solid fa-spinner fa-spin"></i>Testando…</p>';
-  const l=[`<div class="ln"><span class="tp">LOGO</span><span class="u">${logoLocal()?'enviada pelo painel':esc(logoUrl||'nenhum caminho respondeu')}</span><span class="r ${logoUrl||logoLocal()?'ok':'bad'}">${logoUrl||logoLocal()?'OK':'FALHOU'}</span></div>`];
-  (await TermosModelos.diagnosticar()).forEach(r=>l.push(`<div class="ln"><span class="tp">${r.tipo.toUpperCase()}</span><span class="u">${esc(r.url)}</span><span class="r ${r.ok?'ok':'bad'}">${r.ok?'OK':esc(r.info)}</span></div>`));
-  b.innerHTML=l.join(''); toast('info','Diagnóstico concluído','Veja onde cada arquivo foi encontrado.');
+async function diagnosticarSistema(){
+  const b=$('arqDiag'); b.innerHTML='<p class="empty"><i class="fa-solid fa-spinner fa-spin"></i>Verificando…</p>';
+  const l=[];
+  const add=(tp,u,ok,info)=>l.push(`<div class="ln"><span class="tp">${tp}</span><span class="u">${esc(u)}</span><span class="r ${ok?'ok':'bad'}">${esc(info)}</span></div>`);
+  add('MODELO','Voke embutido no código',TermosModelos.tem('voke'),TermosModelos.tem('voke')?TermosModelos.tamanho('voke')+' KB · OK':'AUSENTE');
+  add('MODELO','IMV embutido no código',TermosModelos.tem('imv'),TermosModelos.tem('imv')?TermosModelos.tamanho('imv')+' KB · OK':'AUSENTE');
+  add('LOGO',logoLocal()?'enviada pelo painel':(logoUrl||'nenhum caminho respondeu'),!!(logoUrl||logoLocal()),(logoUrl||logoLocal())?'OK':'PROVISÓRIA');
+  add('BASE',modoLocal?'modo local (navegador)':'Apps Script · aba Termos',true,termos.length+' termos');
+  try{
+    const r=await api('ping');
+    add('API','versão '+(r.versao||'antiga'),!!r.success,r.success?'CONECTADO':'FALHA');
+    const ab=r.abas||{};
+    Object.keys(ab).forEach(k=>add('ABA',k,ab[k]!==null,ab[k]===null?'ausente':ab[k]+' linhas'));
+  }catch(e){ add('API',e.message,false,'OFFLINE'); }
+  b.innerHTML=l.join(''); toast('info','Diagnóstico concluído','Modelos, logo e base verificados.');
 }
 
 /* ─── CSV ─── */
@@ -651,7 +650,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(!c||c===arrastando) return; w.querySelectorAll('.over').forEach(x=>x.classList.remove('over')); c.classList.add('over'); });
   w.addEventListener('drop',ev=>{ ev.preventDefault(); const c=ev.target.closest('[data-eq]');
     if(!c||!arrastando||c===arrastando) return;
-    const cs=[...w.children]; w.insertBefore(arrastando, cs.indexOf(arrastando)<cs.indexOf(c) ? c.nextSibling : c);
+    const cs=[...w.children]; w.insertBefore(arrastando, cs.indexOf(arrastando)<cs.indexOf(c)?c.nextSibling:c);
     c.classList.remove('over'); renumerar(); });
   document.addEventListener('input',ev=>{ const f=ev.target.closest('.field'); if(f) f.classList.remove('invalid'); });
   $('fBusca').addEventListener('input',renderTabela);
