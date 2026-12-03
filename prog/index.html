@@ -2,276 +2,605 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Gerador de Termos · DTI Grupo Claudino</title>
-<link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Cpath d='M16 18h32v8H37v22H27V26H16z' fill='%233b82f6'/%3E%3Ccircle cx='47' cy='45' r='5' fill='%2306b6d4'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<link rel="stylesheet" href="styles.css">
+<title>Gerador de Termos - TI Grupo Claudino</title>
+<style>
+:root { --primary-color: #0056b3; --secondary-color: #28a745; --danger-color: #dc3545; --dark-color: #343a40; }
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+body { background-color: #e9ecef; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+.container { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); width: 100%; max-width: 800px; }
+h2 { margin-bottom: 20px; color: var(--dark-color); }
+.form-control { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #ced4da; border-radius: 4px; transition: border 0.3s; }
+.form-control.invalid { border: 2px solid var(--danger-color) !important; background-color: #fff5f5; }
+.form-control:focus { outline: none; border-color: var(--primary-color); }
+.btn { padding: 12px 24px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; margin: 5px; transition: all 0.3s; }
+.btn-primary { background: var(--primary-color); color: white; }
+.btn-primary:hover { background: #004494; }
+.btn-success { background: var(--secondary-color); color: white; }
+.btn-success:hover { background: #218838; }
+.btn-danger { background: var(--danger-color); color: white; }
+.btn-danger:hover { background: #c82333; }
+.equipamento-item { background: #f8f9fa; padding: 15px; border-left: 4px solid var(--primary-color); margin-bottom: 15px; border-radius: 0 4px 4px 0; }
+.equipamento-item.periferico { border-left-color: #17a2b8; background: #f0f9ff; }
+.periferico-badge { display: inline-block; background: #17a2b8; color: white; padding: 2px 8px; border-radius: 12px; font-size: 11px; margin-left: 10px; }
+table { width: 100%; border-collapse: collapse; margin-top: 20px; background: white; }
+th { background: #f8f9fa; padding: 15px; text-align: left; border: 1px solid #dee2e6; color: #444; }
+td { padding: 12px; border: 1px solid #dee2e6; }
+.screen { display: none; }
+.screen.active { display: block; }
+.modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; }
+.modal-content { background: white; padding: 30px; border-radius: 8px; max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto; }
+.modal-close-x { float: right; font-size: 28px; cursor: pointer; color: #999; }
+.modal-close-x:hover { color: #333; }
+#history-table-body { margin-top: 20px; }
+.search-box { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #ced4da; border-radius: 4px; }
+</style>
 </head>
 <body>
-
-<div id="toastWrap"></div>
-
-<!-- ═════════ AUTENTICAÇÃO ═════════ -->
-<section id="authView" class="auth">
-  <div class="auth-bg"><span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span><div class="grain"></div></div>
-  <div class="auth-card">
-    <div class="auth-brand">
-      <img data-logo alt="Logo TI" class="logo-auth">
-      <div><h1>Gerador de Termos</h1><p>DTI · Grupo Claudino — guarda de equipamentos</p></div>
-    </div>
-
-    <div id="loginSection">
-      <form id="loginForm" novalidate>
-        <label class="lbl" for="loginUser">Login</label>
-        <div class="field"><i class="fa-solid fa-user"></i><input id="loginUser" type="text" autocomplete="username" placeholder="nome.sobrenome" spellcheck="false"></div>
-        <label class="lbl" for="loginSenha">Senha</label>
-        <div class="field"><i class="fa-solid fa-key"></i><input id="loginSenha" type="password" autocomplete="current-password" placeholder="••••••••"></div>
-        <button class="btn btn-primary btn-full" id="btnLogin" type="submit"><span id="loginText">Entrar <i class="fa-solid fa-arrow-right-to-bracket"></i></span></button>
-        <p id="loginMsg" class="msg" hidden></p>
-      </form>
-      <div class="auth-links">
-        <button type="button" class="link" onclick="trocarAuth('register')"><i class="fa-solid fa-user-plus"></i> Criar conta</button>
-        <button type="button" class="link" onclick="abrirRecuperar()"><i class="fa-solid fa-unlock-keyhole"></i> Esqueci minha senha</button>
-      </div>
-    </div>
-
-    <div id="registerSection" hidden>
-      <form id="registerForm" novalidate>
-        <div class="grid2">
-          <div><label class="lbl" for="regNome">Nome</label><div class="field"><input id="regNome" type="text" placeholder="Janaelson"></div></div>
-          <div><label class="lbl" for="regSobrenome">Sobrenome</label><div class="field"><input id="regSobrenome" type="text" placeholder="Silva"></div></div>
-        </div>
-        <label class="lbl" for="regEquipe">Equipe</label>
-        <div class="field"><i class="fa-solid fa-people-group"></i><select id="regEquipe"><option value="">Selecione…</option><option>Anna</option><option>Didi</option></select></div>
-        <label class="lbl" for="regNivel">Cargo / Nível</label>
-        <div class="field"><i class="fa-solid fa-briefcase"></i><select id="regNivel"><option value="">Selecione…</option><option>Suporte NN</option><option>Suporte N1</option><option>Suporte N2</option><option>Suporte N3</option><option>Analista de Suporte - N1</option><option>Analista de Suporte N2</option></select></div>
-        <label class="lbl" for="regSenha">Senha</label>
-        <div class="field"><i class="fa-solid fa-lock"></i><input id="regSenha" type="password" autocomplete="new-password" placeholder="mínimo 4 caracteres"></div>
-        <p class="hint"><i class="fa-solid fa-circle-info"></i> Seu login será <b>nome.sobrenome</b>. Gestão e Monitor são definidos pela Coordenação.</p>
-        <button class="btn btn-dark btn-full" id="btnRegister" type="submit"><span id="regText"><i class="fa-solid fa-id-card"></i> Cadastrar</span></button>
-        <p id="regMsg" class="msg" hidden></p>
-      </form>
-      <div class="auth-links"><button type="button" class="link" onclick="trocarAuth('login')"><i class="fa-solid fa-arrow-left"></i> Voltar ao login</button></div>
-    </div>
-
-    <div class="auth-foot">
-      <button type="button" class="btn btn-ghost btn-sm" onclick="testarConexao()"><i class="fa-solid fa-stethoscope"></i> Testar conexão</button>
-      <button type="button" class="btn btn-ghost btn-sm" onclick="entrarLocal()"><i class="fa-solid fa-laptop-code"></i> Modo local</button>
-      <div id="diagBox" class="diag" hidden></div>
-    </div>
+<div class="container">
+  <div id="screen-login" class="screen active">
+    <h2>Login - Gerador de Termos</h2>
+    <input type="text" id="login-user" class="form-control" placeholder="Seu nome (técnico)">
+    <button class="btn btn-primary" onclick="fazerLogin()">Entrar</button>
   </div>
-</section>
 
-<!-- ═════════ TOPBAR ═════════ -->
-<header id="topbar" hidden>
-  <div class="tb-in">
-    <button class="tb-brand" onclick="irPainel()">
-      <img data-logo alt="Logo TI" class="logo-tb">
-      <span>Gerador de Termos<small>DTI · Grupo Claudino</small></span>
-    </button>
-    <nav class="tb-nav">
-      <button id="navPainel" onclick="irPainel()"><i class="fa-solid fa-gauge-high"></i> Painel</button>
-      <button id="navHist" onclick="irHistorico()"><i class="fa-solid fa-clock-rotate-left"></i> Histórico</button>
-      <button id="navArq" onclick="irArquivos()"><i class="fa-solid fa-folder-open"></i> Sistema</button>
-    </nav>
-    <div class="tb-right">
-      <span class="live" id="liveTag"><i></i> Ao vivo</span>
-      <div class="user-chip"><b id="tbNome"></b><small id="tbNivel"></small></div>
-      <button class="btn btn-ghost btn-sm" onclick="logout()" title="Sair"><i class="fa-solid fa-power-off"></i></button>
-    </div>
+  <div id="screen-dashboard" class="screen">
+    <center><p>Olá, <span id="display-user" style="font-weight:bold; color:var(--primary-color);"></span></p></center><br>
+    <button class="btn btn-primary" onclick="openForm('voke')">🖥️ Termo Comodato - Voke</button>
+    <button class="btn" style="background: #6f42c1; color: white;" onclick="openForm('imv')">🏢 Termo Comodato - IMV</button>
+    <button class="btn btn-success" onclick="openHistory()">📋 Ver Registros / Histórico</button>
   </div>
-  <div class="tb-rail"></div>
-</header>
 
-<div id="bannerLocal" class="banner" hidden>
-  <i class="fa-solid fa-laptop-code"></i>
-  <div><b>Modo local.</b> Os dados ficam neste navegador. Publique o <code>Code.gs</code> atualizado no Apps Script para sincronizar com a base central da DTI.</div>
-  <button class="btn btn-sm btn-dark" onclick="tentarOnline()">Conectar</button>
-</div>
+  <div id="screen-form" class="screen">
+    <h2 id="form-title">Gerar Termo</h2>
+    <input type="text" id="id-chamado" class="form-control" placeholder="Nº do Chamado" onblur="validarChamado(this.value)">
+    <input type="text" id="user-entrega" class="form-control" placeholder="Nome do Colaborador">
+    <input type="text" id="sigla-loja" class="form-control" placeholder="Sigla da Loja">
+    <h3 style="margin: 20px 0 10px;">Equipamentos (máx. 4)</h3>
+    <div id="equipamentos-container"></div>
+    <button class="btn btn-primary" onclick="addEquipamentoField()">+ Adicionar Equipamento</button>
+    <br><br>
+    <button class="btn btn-success" id="btn-submit" onclick="processarTermo()">Gerar e Imprimir</button>
+    <button class="btn btn-danger" onclick="nextScreen('screen-dashboard')">Cancelar</button>
+  </div>
 
-<main id="app" hidden>
-
-  <!-- ═════════ PAINEL ═════════ -->
-  <section id="viewPainel" class="view">
-    <div class="hero">
-      <div>
-        <p class="eyebrow">Registro de comodatos</p>
-        <h2>Termos de responsabilidade</h2>
-        <p class="sub">Documento oficial da DTI com <b>modelos Voke e IMV já embutidos no sistema</b> — até <b>4 equipamentos</b> em uma página A4, sem upload e sem instalação.</p>
-      </div>
-      <div class="hero-actions">
-        <button class="btn btn-primary" onclick="abrirForm('voke')"><i class="fa-solid fa-desktop"></i> Termo Voke</button>
-        <button class="btn btn-violet" onclick="abrirForm('imv')"><i class="fa-solid fa-building"></i> Termo IMV</button>
-      </div>
-    </div>
-
-    <div class="stats">
-      <article class="stat s-blue"><span class="ic"><i class="fa-solid fa-file-lines"></i></span><div><b id="stTotal">0</b><small>Termos na base</small></div></article>
-      <article class="stat s-emerald"><span class="ic"><i class="fa-solid fa-calendar-day"></i></span><div><b id="stHoje">0</b><small>Gerados hoje</small></div></article>
-      <article class="stat s-violet"><span class="ic"><i class="fa-solid fa-user-check"></i></span><div><b id="stMeus">0</b><small>Gerados por mim</small></div></article>
-      <article class="stat s-amber"><span class="ic"><i class="fa-solid fa-microchip"></i></span><div><b id="stEquip">0</b><small>Equipamentos</small></div></article>
-    </div>
-
-    <div class="panel">
-      <header class="panel-h"><h3><i class="fa-solid fa-bolt"></i> Últimos registros</h3><button class="link" onclick="irHistorico()">Histórico completo <i class="fa-solid fa-arrow-right"></i></button></header>
-      <div id="recentes"></div>
-    </div>
-  </section>
-
-  <!-- ═════════ FORMULÁRIO ═════════ -->
-  <section id="viewForm" class="view" hidden>
-    <button class="link back" onclick="irPainel()"><i class="fa-solid fa-arrow-left"></i> Voltar ao painel</button>
-    <div class="panel form-panel">
-      <header class="panel-h">
-        <h3 id="formTitulo"><i class="fa-solid fa-file-signature"></i> Novo termo</h3>
-        <span id="formBadge" class="tag t-voke">VOKE</span>
-      </header>
-      <form id="termoForm" class="form-body" novalidate>
-        <input type="hidden" id="editId">
-        <div class="grid3">
-          <div><label class="lbl dark" for="fChamado">Nº do chamado *</label><div class="field light"><input id="fChamado" inputmode="numeric" placeholder="1294279"></div></div>
-          <div><label class="lbl dark" for="fColab">Colaborador *</label><div class="field light"><input id="fColab" placeholder="Nome de quem recebe"></div></div>
-          <div><label class="lbl dark" for="fLoja">Sigla da loja *</label><div class="field light"><input id="fLoja" placeholder="GPM" class="upper"></div></div>
-        </div>
-        <div class="eq-head">
-          <h4><i class="fa-solid fa-computer"></i> Equipamentos <small>arraste para reordenar</small></h4>
-          <span id="eqCount" class="counter">0/4</span>
-        </div>
-        <div id="eqWrap" class="eq-wrap"></div>
-        <button type="button" id="btnAddEq" class="btn btn-dashed"><i class="fa-solid fa-plus"></i> Adicionar equipamento</button>
-        <footer class="form-foot">
-          <button type="button" class="btn btn-ghost-dark" onclick="irPainel()">Cancelar</button>
-          <button type="button" class="btn btn-ghost-dark" id="btnPreview"><i class="fa-solid fa-eye"></i> Visualizar</button>
-          <button type="submit" class="btn btn-primary" id="btnSalvar"><span id="salvarText"><i class="fa-solid fa-print"></i> Gerar e imprimir</span></button>
-        </footer>
-      </form>
-    </div>
-  </section>
-
-  <!-- ═════════ HISTÓRICO ═════════ -->
-  <section id="viewHist" class="view" hidden>
-    <div class="hist-head">
-      <div><h2>Histórico de termos</h2><p class="sub">Busque por chamado, colaborador, loja, inventário, série ou técnico.</p></div>
-      <div class="hist-head-actions">
-        <button class="btn btn-ghost-dark btn-sm" onclick="exportarCSV()"><i class="fa-solid fa-file-csv"></i> CSV</button>
-        <button class="btn btn-dark btn-sm" onclick="carregarTermos()"><i class="fa-solid fa-rotate"></i> Atualizar</button>
-      </div>
-    </div>
-    <div class="chips" id="chips"></div>
-    <div class="toolbar">
-      <div class="field light grow"><i class="fa-solid fa-magnifying-glass"></i><input id="fBusca" placeholder="Buscar em tudo…"></div>
-      <div class="field light"><select id="fTipo"><option value="">Todos os tipos</option><option value="voke">Voke</option><option value="imv">IMV</option></select></div>
-      <div class="field light"><select id="fTec"><option value="">Todos os técnicos</option></select></div>
-      <div class="field light"><input type="date" id="fDe" title="De"></div>
-      <div class="field light"><input type="date" id="fAte" title="Até"></div>
-      <button class="btn btn-ghost-dark btn-sm" onclick="limparFiltros()"><i class="fa-solid fa-filter-circle-xmark"></i> Limpar</button>
-    </div>
-    <div id="bulkBar" class="bulk" hidden>
-      <span><b id="bulkCount">0</b> selecionado(s)</span>
-      <button class="btn btn-danger btn-sm" onclick="excluirSelecionados()"><i class="fa-solid fa-trash-can"></i> Excluir</button>
-      <button class="btn btn-ghost-dark btn-sm" onclick="limparSelecao()">Limpar seleção</button>
-    </div>
-    <div class="panel table-panel">
-      <header class="panel-h"><h3 id="histCount">0 registro(s)</h3><span class="hint-inline">Clique no cabeçalho para ordenar</span></header>
-      <div class="table-scroll">
-        <table class="tbl">
-          <thead><tr>
-            <th class="w-check"><input type="checkbox" id="chkAll" onchange="marcarTodos(this.checked)"></th>
-            <th data-sort="id" onclick="ordenarPor('id')">Chamado <i class="fa-solid fa-sort"></i></th>
-            <th data-sort="colaborador" onclick="ordenarPor('colaborador')">Colaborador <i class="fa-solid fa-sort"></i></th>
-            <th data-sort="loja" onclick="ordenarPor('loja')">Loja <i class="fa-solid fa-sort"></i></th>
-            <th data-sort="tipo" onclick="ordenarPor('tipo')">Tipo <i class="fa-solid fa-sort"></i></th>
-            <th>Inventários</th>
-            <th data-sort="tecnico" onclick="ordenarPor('tecnico')">Gerado por <i class="fa-solid fa-sort"></i></th>
-            <th data-sort="criadoEm" onclick="ordenarPor('criadoEm')">Data / hora <i class="fa-solid fa-sort"></i></th>
-            <th class="w-acoes">Ações</th>
-          </tr></thead>
-          <tbody id="tbHist"></tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <!-- ═════════ SISTEMA ═════════ -->
-  <section id="viewArq" class="view" hidden>
-    <div class="hist-head">
-      <div><h2>Sistema</h2><p class="sub">Os dois modelos de termo já vêm <b>embutidos no código</b>: mesma página A4, mesma grade, mesmas fontes e o logotipo da TI no canto superior direito. Nada para enviar.</p></div>
-      <div class="hist-head-actions"><button class="btn btn-dark btn-sm" onclick="diagnosticarSistema()"><i class="fa-solid fa-stethoscope"></i> Diagnóstico</button></div>
-    </div>
-    <div class="arq-grid">
-      <article class="arq-card">
-        <header><span class="arq-ic bg-blue"><i class="fa-solid fa-image"></i></span><div><b>Logo da TI</b><small id="logoStatus">procurando…</small></div></header>
-        <p>Mesma imagem do viagens-gs. Vai no login, no topo, no favicon e no documento impresso.</p>
-        <div class="arq-acoes">
-          <button class="btn btn-primary btn-sm" onclick="document.getElementById('fileLogo').click()"><i class="fa-solid fa-upload"></i> Trocar logo</button>
-          <button class="btn btn-ghost-dark btn-sm" onclick="limparLogo()"><i class="fa-solid fa-rotate-left"></i> Automática</button>
-        </div>
-        <input type="file" id="fileLogo" accept="image/*" hidden onchange="enviarLogo(this)">
-      </article>
-      <article class="arq-card">
-        <header><span class="arq-ic bg-blue"><i class="fa-solid fa-desktop"></i></span><div><b>Modelo Voke</b><small id="vokeStatus">—</small></div></header>
-        <p>Gerente + Chefe de Escritório, com Nº de matrícula. 4 linhas de equipamento.</p>
-        <div class="arq-acoes">
-          <button class="btn btn-primary btn-sm" onclick="verExemplo('voke')"><i class="fa-solid fa-eye"></i> Ver com 4 itens</button>
-          <button class="btn btn-ghost-dark btn-sm" onclick="verExemplo('voke',1)"><i class="fa-solid fa-file"></i> 1 item</button>
-        </div>
-      </article>
-      <article class="arq-card">
-        <header><span class="arq-ic bg-violet"><i class="fa-solid fa-building"></i></span><div><b>Modelo IMV</b><small id="imvStatus">—</small></div></header>
-        <p>Diretor + Coordenação Geral, com CPF. Mesma estrutura legal e grade.</p>
-        <div class="arq-acoes">
-          <button class="btn btn-violet btn-sm" onclick="verExemplo('imv')"><i class="fa-solid fa-eye"></i> Ver com 4 itens</button>
-          <button class="btn btn-ghost-dark btn-sm" onclick="verExemplo('imv',2)"><i class="fa-solid fa-file"></i> 2 itens</button>
-        </div>
-      </article>
-    </div>
-    <div class="panel">
-      <header class="panel-h"><h3><i class="fa-solid fa-list-check"></i> Diagnóstico</h3><span class="hint-inline">Modelos, logo e base de dados</span></header>
-      <div id="arqDiag" class="diag-light"><p class="empty"><i class="fa-solid fa-play"></i>Clique em “Diagnóstico”.</p></div>
-    </div>
-  </section>
-</main>
-
-<div id="scrim" class="scrim" onclick="fecharDrawer()"></div>
-<aside id="drawer" class="drawer" aria-hidden="true">
-  <header class="dr-h"><h3><i class="fa-solid fa-file-lines"></i> Detalhes do termo</h3><button class="btn btn-ghost btn-sm" onclick="fecharDrawer()"><i class="fa-solid fa-xmark"></i></button></header>
-  <div id="drBody" class="dr-body"></div>
-  <footer class="dr-foot">
-    <button class="btn btn-danger btn-sm" id="drExc"><i class="fa-solid fa-trash-can"></i> Excluir</button>
-    <button class="btn btn-amber btn-sm" id="drEdit"><i class="fa-solid fa-pen"></i> Editar</button>
-    <button class="btn btn-ghost-dark btn-sm" id="drView"><i class="fa-solid fa-eye"></i> Visualizar</button>
-    <button class="btn btn-primary btn-sm" id="drPrint"><i class="fa-solid fa-print"></i> Imprimir</button>
-  </footer>
-</aside>
-
-<div id="recOverlay" class="overlay">
-  <div class="modal">
-    <header class="md-h"><h3><i class="fa-solid fa-unlock-keyhole"></i> Redefinir senha</h3><button class="btn btn-ghost btn-sm" onclick="fecharRecuperar()"><i class="fa-solid fa-xmark"></i></button></header>
-    <div class="md-body">
-      <div id="recStep1">
-        <label class="lbl dark">Digite seu nome ou login</label>
-        <div class="field light"><i class="fa-solid fa-magnifying-glass"></i><input id="recBusca" placeholder="mínimo 2 letras" oninput="buscarUsuariosRec()"></div>
-        <div id="recLista" class="rec-lista"></div>
-      </div>
-      <div id="recStep2" hidden>
-        <div class="rec-user"><i class="fa-solid fa-circle-user"></i><div><b id="recNome"></b><small id="recLogin"></small></div></div>
-        <label class="lbl dark">Nova senha</label><div class="field light"><input id="recSenha" type="password" placeholder="mínimo 4 caracteres"></div>
-        <label class="lbl dark">Confirmar</label><div class="field light"><input id="recSenha2" type="password" placeholder="repita a senha"></div>
-        <p id="recMsg" class="msg" hidden></p>
-        <div class="md-actions">
-          <button class="btn btn-ghost-dark btn-sm" onclick="voltarRecBusca()"><i class="fa-solid fa-arrow-left"></i> Trocar</button>
-          <button class="btn btn-emerald btn-sm" id="btnRecSalvar" onclick="salvarNovaSenha()"><i class="fa-solid fa-check"></i> Redefinir</button>
-        </div>
-      </div>
-    </div>
+  <div id="screen-history" class="screen">
+    <h2>Registros de Termos</h2>
+    <input type="text" id="search-input" class="search-box" placeholder="🔍 Buscar por ID, Colaborador ou Loja..." onkeyup="filtrar()">
+    <div id="history-table-body"></div>
+    <button class="btn btn-danger" style="margin-top:20px;" onclick="nextScreen('screen-dashboard')">Voltar ao Painel</button>
   </div>
 </div>
 
-<div id="undoBar" class="undo" hidden><span id="undoTxt"></span><button class="btn btn-sm btn-light" onclick="desfazerExclusao()"><i class="fa-solid fa-rotate-left"></i> Desfazer</button></div>
+<div id="viewModal" class="modal">
+  <div class="modal-content">
+    <span onclick="closeModal()" class="modal-close-x">&times;</span>
+    <h2 style="margin-bottom:20px;">Detalhes do Termo</h2>
+    <div id="modal-body-content"></div>
+    <button class="btn btn-primary" id="modal-print-btn" style="margin-top:15px;">Imprimir Termo</button>
+  </div>
+</div>
 
-<script src="termos-modelos.js"></script>
-<script src="termo-print.js"></script>
-<script src="app.js?v=2"></script>
+<div id="alertInvModal" class="modal">
+  <div class="modal-content">
+    <h3 style="color: var(--danger-color);">⚠️ Inventário Duplicado</h3>
+    <p id="alert-inv-msg" style="margin: 15px 0;"></p>
+    <button class="btn btn-primary" id="alert-inv-view-btn">Ver Registro</button>
+    <button class="btn btn-danger" onclick="closeAlertInvModal()">Fechar</button>
+  </div>
+</div>
+
+<script>
+let tiUser = '';
+let tipoTermo = 'voke';
+let equipCount = 0;
+let globalLogs = [];
+
+function nextScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function fazerLogin() {
+  const user = document.getElementById('login-user').value.trim();
+  if (!user) return alert('Informe seu nome.');
+  tiUser = user;
+  document.getElementById('display-user').textContent = tiUser;
+  nextScreen('screen-dashboard');
+}
+
+function openForm(tipo) {
+  tipoTermo = tipo || 'voke';
+  equipCount = 0;
+  document.getElementById('equipamentos-container').innerHTML = '';
+  document.getElementById('form-title').textContent = tipoTermo === 'imv' ? "Gerar Termo Comodato - IMV" : "Gerar Termo";
+  document.getElementById('id-chamado').value = '';
+  document.getElementById('user-entrega').value = '';
+  document.getElementById('sigla-loja').value = '';
+  addEquipamentoField();
+  nextScreen('screen-form');
+}
+
+function closeModal() { document.getElementById('viewModal').style.display = 'none'; }
+function closeAlertInvModal() { document.getElementById('alertInvModal').style.display = 'none'; }
+
+// ═══════════════════════════════════════════════════════════════
+// DETECÇÃO DE PERIFÉRICOS
+// ═══════════════════════════════════════════════════════════════
+function isPeriferico(desc) {
+  if (!desc) return false;
+  const d = desc.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return /\bmouse\b/.test(d) || /\bteclado\b/.test(d) || /\bmous\b/.test(d) || /\bteclad\b/.test(d);
+}
+
+function addEquipamentoField() {
+  if (equipCount >= 4) return alert("Limite de 4 equipamentos atingido.");
+  equipCount++;
+  const id = 'eq-' + Date.now() + '-' + equipCount;
+  const div = document.createElement('div');
+  div.className = 'equipamento-item';
+  div.id = id;
+  
+  const removeBtn = equipCount > 1 ? 
+    `<span style="color:var(--danger-color); cursor:pointer; float:right; font-weight:bold;" onclick="removerEquipamento('${id}')">❌ Remover Item</span>` : '';
+  
+  div.innerHTML = `
+    ${removeBtn}
+    <strong>Item #${equipCount}</strong>
+    <input type="text" class="form-control prod-desc" placeholder="Descrição do Equipamento (ex: MOUSE USB, NOTEBOOK DELL)" oninput="verificarPeriferico(this)">
+    <input type="text" class="form-control prod-marca" placeholder="Fabricante (ex: HP, LENOVO)">
+    <input type="text" class="form-control prod-inv" onblur="validarInventario(this)" placeholder="Inventário T.I (opcional para periféricos)">
+    <input type="text" class="form-control prod-serie" placeholder="Número de Série *">
+    <div class="periferico-info" style="display:none; color:#17a2b8; font-size:12px; margin-top:5px;">
+      ℹ️ Periférico detectado - apenas o Número de Série é obrigatório
+    </div>
+  `;
+  
+  document.getElementById('equipamentos-container').appendChild(div);
+}
+
+function removerEquipamento(id) {
+  const el = document.getElementById(id);
+  if (el) {
+    el.remove();
+    equipCount--;
+    renumerarEquipamentos();
+  }
+}
+
+function renumerarEquipamentos() {
+  const items = document.querySelectorAll('.equipamento-item');
+  items.forEach((item, idx) => {
+    const strong = item.querySelector('strong');
+    if (strong) strong.textContent = `Item #${idx + 1}`;
+  });
+}
+
+function verificarPeriferico(inputDesc) {
+  const item = inputDesc.closest('.equipamento-item');
+  const invInput = item.querySelector('.prod-inv');
+  const serieInput = item.querySelector('.prod-serie');
+  const infoDiv = item.querySelector('.periferico-info');
+  
+  if (isPeriferico(inputDesc.value)) {
+    item.classList.add('periferico');
+    invInput.placeholder = 'Inventário (opcional para periféricos)';
+    serieInput.placeholder = 'Número de Série * (obrigatório)';
+    infoDiv.style.display = 'block';
+  } else {
+    item.classList.remove('periferico');
+    invInput.placeholder = 'Inventário T.I';
+    serieInput.placeholder = 'Número de Série';
+    infoDiv.style.display = 'none';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// VALIDAÇÃO INTELIGENTE - CORREÇÃO DEFINITIVA
+// ═══════════════════════════════════════════════════════════════
+function validarEquipamentos() {
+  const containers = document.querySelectorAll('.equipamento-item');
+  let camposValidos = true;
+  let listaEquip = [];
+  let temPeriferico = false;
+  let temOutroEquipamento = false;
+
+  containers.forEach((item, idx) => {
+    const descEl = item.querySelector('.prod-desc');
+    const marcaEl = item.querySelector('.prod-marca');
+    const invEl = item.querySelector('.prod-inv');
+    const serieEl = item.querySelector('.prod-serie');
+
+    const desc = descEl.value.trim();
+    const marca = marcaEl.value.trim();
+    const inv = invEl.value.trim();
+    const serie = serieEl.value.trim();
+
+    // Remove invalid de todos primeiro
+    [descEl, marcaEl, invEl, serieEl].forEach(el => el.classList.remove('invalid'));
+
+    // Linha totalmente vazia - ignora
+    if (!desc && !marca && !inv && !serie) return;
+
+    const ehPeriferico = isPeriferico(desc);
+
+    if (ehPeriferico) {
+      temPeriferico = true;
+      // Periférico: só série é obrigatória
+      if (!serie) {
+        serieEl.classList.add('invalid');
+        camposValidos = false;
+      }
+      // Preenche automaticamente campos vazios
+      listaEquip.push({
+        desc: desc || 'PERIFÉRICO',
+        marca: marca || '-',
+        inv: inv || '-',
+        serie: serie
+      });
+    } else {
+      temOutroEquipamento = true;
+      // Equipamento normal: descrição e série obrigatórias
+      if (!desc) {
+        descEl.classList.add('invalid');
+        camposValidos = false;
+      }
+      if (!serie) {
+        serieEl.classList.add('invalid');
+        camposValidos = false;
+      }
+      // Marca e inventário são opcionais mas recomendados
+      listaEquip.push({
+        desc: desc,
+        marca: marca || '-',
+        inv: inv || '-',
+        serie: serie
+      });
+    }
+  });
+
+  // Validação: se tem periférico, deve ter pelo menos mais um equipamento normal
+  if (temPeriferico && !temOutroEquipamento && listaEquip.length === 1) {
+    alert("Atenção: O termo deve conter pelo menos um equipamento principal (notebook, desktop, monitor, etc.) além do periférico.");
+    camposValidos = false;
+  }
+
+  if (!listaEquip.length) {
+    alert("Adicione pelo menos um equipamento.");
+    camposValidos = false;
+  }
+
+  return { camposValidos, listaEquip };
+}
+
+async function processarTermo() {
+  let camposValidos = true;
+  
+  // Valida campos fixos
+  const camposFixos = ['id-chamado', 'user-entrega', 'sigla-loja'];
+  camposFixos.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el.value.trim()) {
+      el.classList.add('invalid');
+      camposValidos = false;
+    }
+  });
+
+  if (!camposValidos) {
+    alert("Preencha todos os campos obrigatórios (Chamado, Colaborador e Loja).");
+    return;
+  }
+
+  // Valida equipamentos com nova lógica
+  const validacao = validarEquipamentos();
+  if (!validacao.camposValidos) {
+    alert("Verifique os campos destacados em vermelho. Para periféricos (mouse/teclado), apenas o Número de Série é obrigatório.");
+    return;
+  }
+
+  const t = {
+    id: document.getElementById('id-chamado').value.trim(),
+    colaborador: document.getElementById('user-entrega').value.trim(),
+    loja: document.getElementById('sigla-loja').value.trim(),
+    tecnico: tiUser,
+    data: new Date().toLocaleString('pt-BR'),
+    equipamentos: validacao.listaEquip,
+    tipo: tipoTermo
+  };
+
+  try {
+    const resp = await fetch('/registrar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(t)
+    });
+    
+    if (resp.ok) {
+      alert("Termo gerado com sucesso!");
+      document.getElementById('id-chamado').value = '';
+      document.getElementById('user-entrega').value = '';
+      document.getElementById('sigla-loja').value = '';
+      document.getElementById('equipamentos-container').innerHTML = '';
+      equipCount = 0;
+      addEquipamentoField();
+      imprimirTermoDireto(t);
+    } else {
+      alert("Erro ao registrar termo.");
+    }
+  } catch (e) {
+    alert("Erro de conexão: " + e.message);
+  }
+}
+
+async function salvarEdicao() {
+  let camposValidos = true;
+  
+  const camposFixos = ['id-chamado', 'user-entrega', 'sigla-loja'];
+  camposFixos.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el.value.trim()) {
+      el.classList.add('invalid');
+      camposValidos = false;
+    }
+  });
+
+  if (!camposValidos) {
+    alert("Preencha todos os campos obrigatórios.");
+    return;
+  }
+
+  const validacao = validarEquipamentos();
+  if (!validacao.camposValidos) {
+    alert("Verifique os campos destacados. Para periféricos, apenas o Número de Série é obrigatório.");
+    return;
+  }
+
+  const t = {
+    id: document.getElementById('id-chamado').value.trim(),
+    colaborador: document.getElementById('user-entrega').value.trim(),
+    loja: document.getElementById('sigla-loja').value.trim(),
+    tecnico: tiUser,
+    data: new Date().toLocaleString('pt-BR') + " (Editado)",
+    equipamentos: validacao.listaEquip,
+    tipo: tipoTermo,
+    acao: "atualizar"
+  };
+
+  try {
+    const resp = await fetch('/registrar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(t)
+    });
+    
+    if (resp.ok) {
+      alert("Registro atualizado com sucesso!");
+      document.getElementById('id-chamado').value = '';
+      document.getElementById('user-entrega').value = '';
+      document.getElementById('sigla-loja').value = '';
+      document.getElementById('equipamentos-container').innerHTML = '';
+      equipCount = 0;
+      openHistory();
+    } else {
+      alert("Erro ao salvar alterações.");
+    }
+  } catch (e) {
+    alert("Erro de conexão: " + e.message);
+  }
+}
+
+async function validarChamado(valor) {
+  if (!valor) return;
+  try {
+    const resp = await fetch('/buscar-logs');
+    const logs = await resp.json();
+    const existe = logs.find(t => t.id === valor);
+    if (existe && !confirm(`Atenção: Já existe um termo para o chamado ${valor}. Deseja prosseguir?`)) {
+      document.getElementById('id-chamado').value = '';
+    }
+  } catch (e) {
+    console.error('Erro ao validar chamado:', e);
+  }
+}
+
+async function validarInventario(inputElement) {
+  const valor = inputElement.value.trim();
+  if (!valor) return;
+  
+  const todosInputsInv = document.querySelectorAll('.prod-inv');
+  let duplicadoNaTela = false;
+  todosInputsInv.forEach(inp => {
+    if (inp !== inputElement && inp.value.trim() === valor) duplicadoNaTela = true;
+  });
+  
+  if (duplicadoNaTela) {
+    exibirModalDuplicidade(valor, "atual formulário", null, null);
+    return;
+  }
+  
+  try {
+    const resp = await fetch('/buscar-logs');
+    const logs = await resp.json();
+    let registroEncontrado = null;
+    let indexEncontrado = -1;
+    
+    for (let i = 0; i < logs.length; i++) {
+      const t = logs[i];
+      const equipamentos = t.equipamentos || (t.equip ? [t.equip] : []);
+      if (equipamentos.some(e => String(e.inv).trim() === valor)) {
+        registroEncontrado = t;
+        indexEncontrado = i;
+        break;
+      }
+    }
+    
+    if (registroEncontrado) {
+      exibirModalDuplicidade(valor, registroEncontrado.id, logs, indexEncontrado);
+    }
+  } catch (e) {
+    console.error('Erro ao validar inventário:', e);
+  }
+}
+
+function exibirModalDuplicidade(valor, chamadoId, logs, index) {
+  document.getElementById('alert-inv-msg').innerHTML = `Já tem um termo gerado para esse inventário (<b>${valor}</b>) através do chamado <b>${chamadoId}</b>.`;
+  const viewBtn = document.getElementById('alert-inv-view-btn');
+  if (logs && index !== -1) {
+    viewBtn.style.display = 'block';
+    viewBtn.onclick = function() {
+      closeAlertInvModal();
+      globalLogs = logs;
+      visualizar(index);
+    };
+  } else {
+    viewBtn.style.display = 'none';
+  }
+  document.getElementById('alertInvModal').style.display = 'flex';
+}
+
+async function openHistory() {
+  try {
+    const resp = await fetch('/buscar-logs');
+    globalLogs = await resp.json();
+    renderTabela(globalLogs);
+    nextScreen('screen-history');
+  } catch (e) {
+    alert("Erro ao carregar histórico: " + e.message);
+  }
+}
+
+function renderTabela(logs) {
+  if (!logs.length) {
+    document.getElementById('history-table-body').innerHTML = '<p>Nenhum registro encontrado.</p>';
+    return;
+  }
+  
+  let html = '<table><thead><tr><th>ID</th><th>Colaborador</th><th>Loja</th><th>Técnico</th><th>Data</th><th>Ações</th></tr></thead><tbody>';
+  logs.forEach((t, i) => {
+    html += `<tr>
+      <td>${t.id}</td>
+      <td>${t.colaborador}</td>
+      <td>${t.loja}</td>
+      <td>${t.tecnico}</td>
+      <td>${t.data}</td>
+      <td>
+        <button class="btn btn-primary" style="padding:5px 10px; font-size:12px;" onclick="visualizar(${i})">Ver</button>
+      </td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('history-table-body').innerHTML = html;
+}
+
+function visualizar(i) {
+  const t = globalLogs[i];
+  const equipamentos = t.equipamentos || (t.equip ? [t.equip] : []);
+  let itensInfo = equipamentos.map((e, idx) => 
+    `<li><b>${idx + 1}.</b> ${e.desc} - ${e.marca} - Inv: ${e.inv} - Série: ${e.serie}</li>`
+  ).join('');
+  
+  document.getElementById('modal-body-content').innerHTML = `
+    <p><b>ID:</b> ${t.id}</p>
+    <p><b>Loja:</b> ${t.loja}</p>
+    <p><b>Colaborador:</b> ${t.colaborador}</p>
+    <p><b>Técnico:</b> ${t.tecnico}</p>
+    <p><b>Data:</b> ${t.data}</p>
+    <p><b>Tipo:</b> ${t.tipo ? t.tipo.toUpperCase() : 'VOKE'}</p>
+    <br>
+    <p><b>Equipamentos:</b></p>
+    <ul>${itensInfo}</ul>
+    <button class="btn" style="background:#ffc107; color:#000; margin-top:10px;" onclick="carregarParaEdicao(${i})">✏️ Editar Registro</button>
+  `;
+  
+  document.getElementById('modal-print-btn').onclick = () => imprimirTermoDireto(t);
+  document.getElementById('viewModal').style.display = 'flex';
+}
+
+function carregarParaEdicao(index) {
+  closeModal();
+  const t = globalLogs[index];
+  tipoTermo = t.tipo || 'voke';
+  
+  document.getElementById('id-chamado').value = t.id;
+  document.getElementById('user-entrega').value = t.colaborador;
+  document.getElementById('sigla-loja').value = t.loja;
+  
+  document.getElementById('equipamentos-container').innerHTML = '';
+  equipCount = 0;
+  
+  const equipamentos = t.equipamentos || (t.equip ? [t.equip] : []);
+  equipamentos.forEach(eq => {
+    addEquipamentoField();
+    const itens = document.querySelectorAll('.equipamento-item');
+    const ultimoItem = itens[itens.length - 1];
+    ultimoItem.querySelector('.prod-desc').value = eq.desc || '';
+    ultimoItem.querySelector('.prod-marca').value = eq.marca || '';
+    ultimoItem.querySelector('.prod-inv').value = eq.inv || '';
+    ultimoItem.querySelector('.prod-serie').value = eq.serie || '';
+    
+    // Detecta periférico e aplica estilo
+    if (isPeriferico(eq.desc)) {
+      ultimoItem.classList.add('periferico');
+      ultimoItem.querySelector('.prod-inv').placeholder = 'Inventário (opcional para periféricos)';
+      ultimoItem.querySelector('.periferico-info').style.display = 'block';
+    }
+  });
+  
+  document.getElementById('form-title').textContent = tipoTermo === 'imv' ? "Editar Termo Comodato - IMV" : "Editar Termo";
+  
+  const btnSubmit = document.getElementById('btn-submit');
+  btnSubmit.textContent = "Salvar Alterações";
+  btnSubmit.className = "btn btn-success";
+  btnSubmit.onclick = function() { salvarEdicao(); };
+  
+  nextScreen('screen-form');
+}
+
+function filtrar() {
+  const v = document.getElementById('search-input').value.toLowerCase();
+  renderTabela(globalLogs.filter(t => 
+    (t.id || '').toLowerCase().includes(v) ||
+    (t.colaborador || '').toLowerCase().includes(v) ||
+    (t.loja || '').toLowerCase().includes(v)
+  ));
+}
+
+function imprimirTermoDireto(t) {
+  const arquivoHtml = t.tipo === 'imv' ? '/termo1.html' : '/termo.html';
+  
+  fetch(arquivoHtml).then(r => r.text()).then(h => {
+    const f = (val) => `<span style="font-family:Calibri; font-weight:bold; font-style:italic;">${val || ''}</span>`;
+    let html = h;
+    const equipamentos = t.equipamentos || (t.equip ? [t.equip] : []);
+    
+    // Preenche até 4 equipamentos
+    for (let i = 0; i < 4; i++) {
+      const item = equipamentos[i] || {};
+      const num = i + 1;
+      html = html.replace(new RegExp(`\\{\\{DESC${num}\\}\\}`, 'g'), f(item.desc));
+      html = html.replace(new RegExp(`\\{\\{MARCA${num}\\}\\}`, 'g'), f(item.marca));
+      html = html.replace(new RegExp(`\\{\\{INV${num}\\}\\}`, 'g'), f(item.inv));
+      html = html.replace(new RegExp(`\\{\\{SERIE${num}\\}\\}`, 'g'), f(item.serie));
+    }
+    
+    html = html.replace(/\{\{ID_CHAMADO\}\}/g, `<span style="font-family:Calibri; font-weight:bold;">${t.id}</span>`)
+               .replace(/\{\{COLABORADOR\}\}/g, t.colaborador)
+               .replace(/\{\{LOJA\}\}/g, t.loja);
+    
+    const win = window.open('', '_blank');
+    win.document.write(html);
+    win.document.close();
+    setTimeout(() => win.print(), 500);
+  }).catch(e => {
+    alert("Erro ao carregar modelo do termo: " + e.message);
+  });
+}
+
+// Remove invalid ao digitar
+document.addEventListener('input', function(e) {
+  if (e.target.classList.contains('form-control')) {
+    e.target.classList.remove('invalid');
+  }
+});
+</script>
 </body>
 </html>
