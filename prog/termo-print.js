@@ -1,6 +1,7 @@
 /* ═══ TERMO PRINT · DTI Grupo Claudino ═══
    Usa os modelos EMBUTIDOS (termos-modelos.js). Sem fetch, sem upload.
-   Preenche {{ID_CHAMADO}} e DESC/MARCA/INV/SERIE 1–4 com o que o usuário digitou. */
+   A tabela é montada com o número exato de equipamentos: 1 item = 1 linha,
+   2 itens = 2 linhas, etc. Linhas vazias não são desenhadas. */
 (function () {
   'use strict';
 
@@ -18,9 +19,15 @@
     if (typeof window.toast === 'function') window.toast(t, a, b);
     else if (t === 'err') window.alert(a + '\n' + b);
   }
+  function logoAtual() { return window.TERMO_LOGO_URL || LOGO_FALLBACK; }
 
-  function logoAtual() {
-    return window.TERMO_LOGO_URL || LOGO_FALLBACK;
+  /* Só entram no documento os itens realmente preenchidos. */
+  function itensValidos(lista) {
+    return (lista || []).filter(function (e) {
+      if (!e) return false;
+      return String(e.desc || '').trim() || String(e.marca || '').trim() ||
+             String(e.inv || '').trim() || String(e.serie || '').trim();
+    }).slice(0, 4);
   }
 
   function preencher(t, equips) {
@@ -28,7 +35,14 @@
     var html = (window.TERMOS_HTML && window.TERMOS_HTML[tipo]) || '';
     if (!html) return null;
 
+    var n = Math.max(1, Math.min(4, equips.length));
+
+    // grade + linhas da tabela, na medida certa
+    var tabela = (typeof window.TERMOS_TABELA === 'function') ? window.TERMOS_TABELA(n) : '';
+    html = html.replace(/\{\{TABELA\}\}/g, tabela);
+
     html = html.replace(/\{\{LOGO_URL\}\}/g, logoAtual());
+
     for (var i = 1; i <= 4; i++) {
       var e = equips[i - 1] || {};
       html = html
@@ -46,8 +60,10 @@
   function abrir(t, opts) {
     opts = opts || {};
     if (!t) return;
-    var equips = (t.equipamentos || (t.equip ? [t.equip] : [])).slice(0, 4);
-    var qtd = equips.length;
+    var bruto = t.equipamentos || (t.equip ? [t.equip] : []);
+    var equips = itensValidos(bruto);
+    var qtd = equips.length || 1;
+
     var html = preencher(t, equips);
     if (!html) { avisar('err', 'Modelo indisponível', 'O arquivo termos-modelos.js não foi carregado.'); return; }
 
