@@ -2,9 +2,9 @@
 const API_URL = 'https://script.google.com/macros/s/AKfycbyv6rztF_a5ePHzRhzCMJDawDOHhF-le_3MgvoeMY2WUGjVRQBPmt2cSuV6Mp71MGnpUQ/exec';
 const LOGO_FORCADA = '';
 const MAX_EQ = 4;
-const K_USER='prog_user', K_LAST='prog_last', K_LOGO='prog_logo', K_LOCAL='prog_termos_local';
+const K_USER='prog_user', K_LAST='prog_last', K_LOGO='prog_logo';
 
-let usuario=null, termos=[], tipoAtual='voke', vistaAtual='todos', modoLocal=false;
+let usuario=null, termos=[], tipoAtual='voke', vistaAtual='todos';
 let sortCampo='criadoEm', sortDir=-1, selecionados=new Set(), lixeira=null, undoTimer=null, recAlvo=null, logoUrl=null;
 
 const $ = id => document.getElementById(id);
@@ -64,60 +64,12 @@ function toast(tipo,titulo,texto){
 }
 function msg(el,t,txt){ el.className='msg '+t; el.textContent=txt; el.hidden=!txt; }
 
-/* ─── BASE LOCAL (registros reais da DTI) ─── */
-const SEED=[
-['1160487','USUARIO - GPM','GPM','Janaelson','02/06/2026, 16:03:31','voke',[['NOTEBOOK THINKPAD E14 GEN6','LENOVO','046428','PE0FDJYV']]],
-['1141851','SUPERVISÃO - ECM','ECM','Janaelson','03/06/2026, 17:17:58','voke',[['NOTEBOOK LENOVO E14 RYZEN5-7535U/16GB/256GBSS','LENOVO','046429','PE0FDK38']]],
-['1141851','SUPERVISÃO - ECM','ECM','Janaelson','03/06/2026, 17:20:09','voke',[['NOTEBOOK LENOVO E14 RYZEN5-7535U/16GB/256GBSS','LENOVO','046422','PE0FDJY2']]],
-['1141851','SUPERVISÃO - ECM','ECM','Janaelson','03/06/2026, 17:21:02','voke',[['NOTEBOOK LENOVO E14 RYZEN5-7535U/16GB/256GBSS','LENOVO','046423','PE0FDK22']]],
-['1121571','ELITÔNIO','TDC-G01','Janaelson','10/06/2026, 15:20:19','voke',[['NOTEBOOK E14 RYZEN5-7535U/16GB/256GBSS','LENOVO','046436','PE0FDK3A']]],
-['1121571','SALA DE REUNIÃO','TDC-G01','Janaelson','10/06/2026, 15:21:30','voke',[['NOTEBOOK E14 RYZEN5-7535U/16GB/256GBSS','LENOVO','046486','202502087']]],
-['1118299','ECM','ECM','Janaelson','11/06/2026, 14:35:28','voke',[['DESKTOP M75S R5-56/16G/W11P','LENOVO','046506','PE0BF32L'],['MONITOR LENOVO 23,8','LENOVO','046418','VAG69387']]],
-['1118299','ECM','ECM','Janaelson','11/06/2026, 14:37:25','voke',[['DESKTOP LENOVO M75S R5-56/16G/W11P','LENOVO','046507','PE0BF32K'],['MONITOR LENOVO 23,8','LENOVO','046417','VAG50913']]],
-['1192158','Jessica Silva','SCO','David','15/06/2026, 15:40:23','voke',[['Monitor Dell P2222Ht','DELL','036480','39T-0C8L-A01'],['DELL OPTIPLEX 7040','DELL','042071','78YKLG2']]],
-['1209902','PAULO DE JESUS-GD','DTI','RODRIGO','15/07/2026, 10:01:54','voke',[['Monitor Lenovo Thinkvision S22e-18 FHd','LENOVO','044614','SV729627']]],
-['1206047','Joel Cunha','SSP','Janaelson','15/07/2026, 14:55:25','voke',[['DESKTOP M75S GEN2','LENOVO','046876','PE0BE8SB'],['MONITOR 23" E24-40','LENOVO','046853','VAG69346']]],
-['1203125','DGO','DGO','Janaelson','15/07/2026, 15:00:47','voke',[['DESKTOP M75q GEN5','LENOVO','046877','PE0DZPZW'],['MONITOR 23" E24-40','LENOVO','046852','VAG69503']]],
-['1190273','JACIARA - PAM','PAM','João Lucas','04/08/2026, 20:04:55','voke',[['ThinkCentre M70q Gen4 12E4','Lenovo','042033','PE0CYME0']]],
-['1226402','IMOVEIS','IMV','David','05/08/2026, 11:04:51','voke',[['CSAIMVNOT004','LENOVO','037135','PE0CAHJW']]],
-['1226402','IMOVEIS','TEZ','David','06/08/2026, 09:39:31','imv',[['NOTEBOOK LENOVO THINKPAD','LENOVO','037135','PE0CAHJW']]],
-['1236725','DANIEL - PUB','PUB','João Lucas','19/08/2026, 20:03:14','voke',[['Monitor ThinkVision E24-40','LENOVO','047171','VAG50920'],['Desktop ThinkCentre M75s Gen 2','LENOVO','047170','PE0BE8QQ']]],
-['1253473','ERISNALDO-ZED','ZED','RODRIGO','15/09/2026, 08:14:14','voke',[['NOTEBOOK THINKPAD E14 GEN5','LENOVO','040504','PE0D9Z3X']]],
-['1249044','Ana Luiza','TPP','Janaelson','24/09/2026, 09:11:13','voke',[['DESKTOP LENOVO M70s GEN5','LENOVO','033129','BRJ3247MKZ']]],
-['1271225','MAGNO','FRI','João Lucas','27/10/2026, 14:28:04','voke',[['ThinkCentre neo 50s Gen 3','LENOVO','034016','PE0B4KX'],['Monitor Dell p2222ht','DELL','037687','BR0VW2GPTVB0039T0ALL']]],
-['1286152','RENNAN','RP2','RODRIGO','30/10/2026, 16:34:27','voke',[['NOTEBOOK LENOVO THINKPAD E14 GEN 2','LENOVO','044724','PE09P2MF']]],
-['1268526','TACIANA - CJC','CJC','João Lucas','06/11/2026, 14:45:53','voke',[['HP EliteBook 640 G10','HP','048137','BRJ5482358']]],
-['1284172','NORMANDO-GUA','GUA','RODRIGO','10/11/2026, 08:20:43','voke',[['NOTEBOOK HP PROBOOK 440 G11 U7','HP','048140','B5AX8LA#AK4'],['MONITOR AOC AGON G4 32 CURVO','AOC','048191','1pq7xa002877']]],
-['1286366','TEZ - Miguel','TEZ','João Lucas','10/11/2026, 10:51:35','imv',[['Notebook HP ProBook 440 G11','HP','048207','BRJ529VQJ6']]],
-['1292577','JEOVA-GPM','GPM','RODRIGO','13/11/2026, 08:41:28','voke',[['NOTEBOOK HP ELITEBOOK 640 G10','HP','048341','BRJ548239K']]],
-['1294222','IVAN','DTI','CLEISON','16/11/2026, 08:34:04','voke',[['NOTEBOOK HP PROBOOK 440 G11 U7','HP','048345','BRJ529VQBX']]],
-['1186371','FRANCISCO','CAX','CLEISON','17/11/2026, 10:13:39','voke',[['NOTEBOOK HP ELITEBOOK 640 G10 I5','HP','048378','BRJ54822XP']]],
-['1295183','RODOLFO-CTB','TEZ','RODRIGO','17/11/2026, 14:00:36','voke',[['MONITOR AOC AGON G4 32 CURVO','AOC','048347','1p0Q7XA001678']]],
-['1298221','Vininius','DTI','CLEISON','17/11/2026, 14:50:51','voke',[['THINKPAD E14 GEN 2','LENOVO','034139','PE08YCYB']]],
-['1193787','ESTOQUE - ACA','ACA','GUSTHAVO','24/11/2026, 09:59:37','voke',[['NOTEBOOK ELITEBOOK 640 G10','HP','048478','BRJ548236D']]],
-['1259473','JONES - BHA','BHA','GUSTHAVO','24/11/2026, 14:31:15','voke',[['NOTEBOOK ELITEBOOK G40 G10','HP','048479','BRJ54823HX']]],
-['1100465','WAGNER - IMP','IMP','GUSTHAVO','24/11/2026, 17:16:57','voke',[['NOTEBOOK ELITEBOOK 640 G10','HP','048482','BRJ5482331']]],
-['1200804','DOUGLAS - IMP','IMP','GUSTHAVO','25/11/2026, 08:30:06','voke',[['NOTEBOOK ELITEBOOK 640 G10','HP','048483','BRJ5482386']]],
-['1152236','SEBASTIÃO - COD','COD','GUSTHAVO','25/11/2026, 10:09:22','voke',[['NOTEBOOK ELITEBOOK G40 G10','HP','048471','BRJ54823G4']]],
-['1294279','Milene','IMV','David','25/11/2026, 17:41:08','imv',[['HP PRO MINI 40C G9','HP','048427','BRJ6113JJ8'],['MONITOR THINKVISION','THINKVISION','048430','J40G02N608A4']]],
-['1294279','Estagiário','IMV','David','25/11/2026, 17:42:46','imv',[['MONITOR THINKVISION','THINKVISION','048429','J40G02N608A42'],['HP PRO MINI 40C G9','HP','048428','BRJ6113JFG']]]
-];
-function brIso(s){ const m=String(s).match(/(\d{2})\/(\d{2})\/(\d{4}),\s*(\d{2}):(\d{2}):(\d{2})/);
-  return m?new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5],+m[6]).toISOString():new Date().toISOString(); }
-function seedTermos(){
-  return SEED.map((r,i)=>({idTermo:'MIG-'+String(i+1).padStart(4,'0'),id:r[0],colaborador:r[1],loja:r[2],
-    tecnico:r[3],loginTecnico:'',criadoEm:brIso(r[4]),atualizadoEm:'',editadoPor:'',tipo:r[5],origem:'MIGRADO',
-    equipamentos:r[6].map(e=>({desc:e[0],marca:e[1],inv:e[2],serie:e[3]}))}))
-    .sort((a,b)=>String(b.criadoEm).localeCompare(String(a.criadoEm)));
-}
-const salvarLocal=()=>{ try{ localStorage.setItem(K_LOCAL,JSON.stringify(termos)); }catch(e){} };
-
 /* ─── API ─── */
 async function api(action,dados={}){
-  const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),25000);
+  const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),30000);
   let resp;
   try{ resp=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...dados}),signal:ctrl.signal,redirect:'follow'}); }
-  catch(e){ clearTimeout(t); throw new Error(e.name==='AbortError'?'Servidor não respondeu em 25s.':'Sem conexão com o Apps Script.'); }
+  catch(e){ clearTimeout(t); throw new Error(e.name==='AbortError'?'Servidor não respondeu em 30s.':'Sem conexão com o Apps Script.'); }
   clearTimeout(t);
   const txt=await resp.text();
   try{ return JSON.parse(txt); }catch(_){
@@ -125,6 +77,7 @@ async function api(action,dados={}){
     throw new Error('Resposta inválida (HTTP '+resp.status+').');
   }
 }
+
 async function testarConexao(){
   const b=$('diagBox'); b.hidden=false; b.innerHTML='<b>Testando…</b>';
   try{
@@ -152,11 +105,11 @@ async function fazerLogin(ev){
   try{
     const r=await api('login',{login,senha});
     if(!r.success){ msg($('loginMsg'),'err',r.message||'Credenciais incorretas.'); return; }
-    usuario=r.user; modoLocal=false;
+    usuario=r.user;
     localStorage.setItem(K_USER,JSON.stringify(usuario)); localStorage.setItem(K_LAST,login);
     $('loginSenha').value=''; toast('ok','Bem-vindo, '+usuario.nome+'!','Sessão iniciada com '+usuario.nivel+'.');
     entrar();
-  }catch(e){ msg($('loginMsg'),'err',e.message+' Você pode usar o Modo local para testar.'); }
+  }catch(e){ msg($('loginMsg'),'err',e.message); }
   finally{ btn.disabled=false; $('loginText').innerHTML='Entrar <i class="fa-solid fa-arrow-right-to-bracket"></i>'; }
 }
 async function fazerCadastro(ev){
@@ -178,40 +131,28 @@ async function fazerCadastro(ev){
   }catch(e){ msg($('regMsg'),'err',e.message); }
   finally{ btn.disabled=false; $('regText').innerHTML='<i class="fa-solid fa-id-card"></i> Cadastrar'; }
 }
-function entrarLocal(){
-  usuario={nome:'Janaelson',sobrenome:'Silva',login:'janaelson.silva',nivel:'Suporte N1',equipe:'Anna'};
-  modoLocal=true; localStorage.setItem(K_USER,JSON.stringify(usuario));
-  toast('info','Modo local','Dados salvos apenas neste navegador.'); entrar();
-}
 function entrar(){
   $('authView').hidden=true; $('topbar').hidden=false; $('app').hidden=false;
   $('tbNome').textContent=usuario.nome+' '+usuario.sobrenome; $('tbNivel').textContent=usuario.nivel;
-  $('liveTag').className='live'+(modoLocal?' local':'');
-  $('liveTag').innerHTML='<i></i> '+(modoLocal?'Local':'Ao vivo');
-  $('bannerLocal').hidden=!modoLocal;
+  $('liveTag').className='live';
+  $('liveTag').innerHTML='<i></i> Ao vivo';
   irPainel(); carregarTermos(true);
 }
 function logout(){
   localStorage.removeItem(K_USER); usuario=null; termos=[]; selecionados.clear();
   fecharDrawer(); esconderUndo();
-  $('topbar').hidden=true; $('app').hidden=true; $('bannerLocal').hidden=true;
+  $('topbar').hidden=true; $('app').hidden=true;
   $('authView').hidden=false; $('loginUser').value=localStorage.getItem(K_LAST)||''; trocarAuth('login');
   toast('info','Sessão encerrada','Até a próxima!');
-}
-async function tentarOnline(){
-  try{ const r=await api('ping'); if(!r.success) throw new Error(r.message);
-    modoLocal=false; toast('ok','Base disponível','Recarregando da planilha central.'); entrar();
-  }catch(e){ toast('err','Ainda offline',e.message); }
 }
 async function restaurarSessao(){
   const b=localStorage.getItem(K_USER); $('loginUser').value=localStorage.getItem(K_LAST)||'';
   if(!b) return;
   try{
     const s=JSON.parse(b);
-    if(localStorage.getItem(K_LOCAL) && s.login==='janaelson.silva'){ usuario=s; modoLocal=true; entrar(); return; }
     const r=await api('getUser',{login:s.login});
     if(!r.success) throw new Error();
-    usuario={...s,...r.user}; modoLocal=false; localStorage.setItem(K_USER,JSON.stringify(usuario)); entrar();
+    usuario={...s,...r.user}; localStorage.setItem(K_USER,JSON.stringify(usuario)); entrar();
   }catch(_){ localStorage.removeItem(K_USER); }
 }
 
@@ -251,24 +192,15 @@ async function salvarNovaSenha(){
 /* ─── DADOS ─── */
 async function carregarTermos(silencioso){
   if(!usuario) return;
-  if(modoLocal){
-    try{ const s=localStorage.getItem(K_LOCAL); termos=s?JSON.parse(s):seedTermos(); }
-    catch(_){ termos=seedTermos(); }
-    salvarLocal(); depoisDeCarregar(silencioso); return;
-  }
   try{
     const r=await api('termoListar',{login:usuario.login});
     if(!r.success){
-      if(/não encontrada/i.test(r.message||'')){
-        modoLocal=true; $('bannerLocal').hidden=false; termos=seedTermos(); salvarLocal(); depoisDeCarregar(true);
-        toast('warn','Apps Script desatualizado','Publique uma Nova versão. Enquanto isso, modo local.'); return;
-      }
-      if(!silencioso) toast('err','Erro',r.message); return;
+      if(!silencioso) toast('err','Erro',r.message);
+      return;
     }
     termos=r.termos||[]; depoisDeCarregar(silencioso);
   }catch(e){
-    modoLocal=true; $('bannerLocal').hidden=false; termos=seedTermos(); salvarLocal(); depoisDeCarregar(true);
-    if(!silencioso) toast('warn','Sem conexão','Modo local ativado com a base da DTI.');
+    if(!silencioso) toast('err','Falha ao carregar',e.message);
   }
 }
 function depoisDeCarregar(sil){
@@ -400,26 +332,13 @@ async function salvar(ev){
   const idTermo=$('editId').value, btn=$('btnSalvar'), orig=$('salvarText').innerHTML;
   btn.disabled=true; $('salvarText').innerHTML='<span class="spin"></span> Salvando…';
   try{
-    if(modoLocal){
-      if(idTermo){
-        const i=termos.findIndex(t=>t.idTermo===idTermo);
-        termos[i]={...termos[i],...dados,atualizadoEm:new Date().toISOString(),editadoPor:usuario.login};
-        salvarLocal(); depoisDeCarregar(true); irHistorico();
-        toast('ok','Termo atualizado','Chamado #'+dados.id+' salvo.');
-      }else{
-        const novo={idTermo:uid(),...dados,tecnico:usuario.nome+' '+usuario.sobrenome,loginTecnico:usuario.login,
-          criadoEm:new Date().toISOString(),atualizadoEm:'',editadoPor:'',origem:'SISTEMA'};
-        termos.unshift(novo); salvarLocal(); depoisDeCarregar(true); irPainel();
-        toast('ok','Termo registrado','#'+novo.id+' gerado.'); imprimirTermo(novo);
-      }
-      return;
-    }
     const r=idTermo?await api('termoAtualizar',{login:usuario.login,idTermo,...dados})
                    :await api('termoSalvar',{login:usuario.login,...dados});
     if(!r.success){ toast('err','Não foi possível salvar',r.message); return; }
     if(idTermo){
       const i=termos.findIndex(t=>t.idTermo===idTermo); if(i>-1) termos[i]=r.termo;
-      depoisDeCarregar(true); irHistorico(); toast('ok','Termo atualizado','Chamado #'+r.termo.id+' salvo.');
+      depoisDeCarregar(true); irHistorico();
+      toast('ok','Termo atualizado','Chamado #'+r.termo.id+' salvo.');
     }else{
       termos.unshift(r.termo); depoisDeCarregar(true); irPainel();
       toast('ok','Termo registrado','#'+r.termo.id+' gerado por '+r.termo.tecnico+'.'); imprimirTermo(r.termo);
@@ -513,7 +432,6 @@ async function excluirLote(ids){
   termos=termos.filter(t=>!ids.includes(t.idTermo));
   ids.forEach(i=>selecionados.delete(i));
   fecharDrawer(); renderPainel(); renderTabela(); mostrarUndo(removidos);
-  if(modoLocal){ salvarLocal(); return; }
   try{
     const r=await api('termoExcluir',{login:usuario.login,ids});
     if(!r.success){ termos=termos.concat(removidos); esconderUndo(); renderPainel(); renderTabela(); toast('err','Falha ao excluir',r.message); }
@@ -529,7 +447,6 @@ async function desfazerExclusao(){
   if(!lixeira) return; const lote=lixeira; esconderUndo();
   termos=termos.concat(lote).sort((a,b)=>String(b.criadoEm).localeCompare(String(a.criadoEm)));
   renderPainel(); renderTabela();
-  if(modoLocal){ salvarLocal(); toast('ok','Restaurado',lote.length+' termo(s) de volta.'); return; }
   try{
     const r=await api('termoRestaurar',{login:usuario.login,termos:lote});
     if(!r.success) throw new Error(r.message);
@@ -600,7 +517,7 @@ async function diagnosticarSistema(){
   add('MODELO','Voke embutido no código',TermosModelos.tem('voke'),TermosModelos.tem('voke')?TermosModelos.tamanho('voke')+' KB · OK':'AUSENTE');
   add('MODELO','IMV embutido no código',TermosModelos.tem('imv'),TermosModelos.tem('imv')?TermosModelos.tamanho('imv')+' KB · OK':'AUSENTE');
   add('LOGO',logoLocal()?'enviada pelo painel':(logoUrl||'nenhum caminho respondeu'),!!(logoUrl||logoLocal()),(logoUrl||logoLocal())?'OK':'PROVISÓRIA');
-  add('BASE',modoLocal?'modo local (navegador)':'Apps Script · aba Termos',true,termos.length+' termos');
+  add('BASE','Apps Script · aba Termos',true,termos.length+' termos');
   try{
     const r=await api('ping');
     add('API','versão '+(r.versao||'antiga'),!!r.success,r.success?'CONECTADO':'FALHA');
@@ -657,5 +574,5 @@ document.addEventListener('DOMContentLoaded',()=>{
   ['fTipo','fTec','fDe','fAte'].forEach(id=>$(id).addEventListener('change',renderTabela));
   document.addEventListener('keydown',ev=>{ if(ev.key==='Escape'){ fecharDrawer(); fecharRecuperar(); } });
   renderChips(); restaurarSessao();
-  setInterval(()=>{ if(usuario&&!modoLocal) carregarTermos(true); },60000);
+  setInterval(()=>{ if(usuario) carregarTermos(true); },60000);
 });
