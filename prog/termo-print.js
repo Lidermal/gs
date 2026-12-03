@@ -1,7 +1,9 @@
 /* ═══ TERMO PRINT · DTI Grupo Claudino ═══
    Usa os modelos EMBUTIDOS (termos-modelos.js). Sem fetch, sem upload.
    A tabela é montada com o número exato de equipamentos: 1 item = 1 linha,
-   2 itens = 2 linhas, etc. Linhas vazias não são desenhadas. */
+   2 itens = 2 linhas, etc. Linhas vazias não são desenhadas.
+   [ALTERAÇÃO] Mouse e teclado não exigem inventário — são considerados
+   itens válidos mesmo sem INV/Série preenchidos. */
 (function () {
   'use strict';
 
@@ -13,7 +15,7 @@
     });
   }
   function valor(v) {
-    return '<span style="font-family:Calibri; font-weight:bold; font-style:italic;">' + esc(v) + '</span>';
+    return '<span style="font-family:Calibri; font-weight:bold; font-style:italic;">' + esc(v || '') + '</span>';
   }
   function avisar(t, a, b) {
     if (typeof window.toast === 'function') window.toast(t, a, b);
@@ -21,12 +23,21 @@
   }
   function logoAtual() { return window.TERMO_LOGO_URL || LOGO_FALLBACK; }
 
-  /* Só entram no documento os itens realmente preenchidos. */
+  /* [ALTERAÇÃO] Itens válidos: periféricos (mouse/teclado) valem mesmo sem INV/Série */
+  function isPerifericoSemInv(desc) {
+    var d = String(desc || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return /\bmouse\b/.test(d) || /\bteclado\b/.test(d) || /\bmous\b/.test(d);
+  }
   function itensValidos(lista) {
     return (lista || []).filter(function (e) {
       if (!e) return false;
-      return String(e.desc || '').trim() || String(e.marca || '').trim() ||
-             String(e.inv || '').trim() || String(e.serie || '').trim();
+      var desc = String(e.desc || '').trim();
+      var marca = String(e.marca || '').trim();
+      var inv = String(e.inv || '').trim();
+      var serie = String(e.serie || '').trim();
+      if (!desc || !marca) return false;
+      if (isPerifericoSemInv(desc)) return true;
+      return inv || serie;
     }).slice(0, 4);
   }
 
@@ -37,7 +48,6 @@
 
     var n = Math.max(1, Math.min(4, equips.length));
 
-    // grade + linhas da tabela, na medida certa
     var tabela = (typeof window.TERMOS_TABELA === 'function') ? window.TERMOS_TABELA(n) : '';
     html = html.replace(/\{\{TABELA\}\}/g, tabela);
 
