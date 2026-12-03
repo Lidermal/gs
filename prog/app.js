@@ -16,7 +16,18 @@ function dh(iso){ if(!iso) return '—'; const d=new Date(iso); if(isNaN(d)) ret
   return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 function diaLocal(iso){ const d=new Date(iso); if(isNaN(d)) return ''; return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
 const isGestao = n => n==='Coordenação GS'||n==='Gerência GS';
-const podeGerir = t => (t.loginTecnico && usuario && t.loginTecnico===usuario.login) || (usuario && isGestao(usuario.nivel));
+
+/* ─── PERMISSÃO CORRIGIDA ───
+   - Autor direto (loginTecnico === usuario.login)
+   - Gestão (Coordenação/Gerência GS)
+   - Termos MIGRADOS sem dono conhecido: qualquer usuário logado pode gerenciar */
+const podeGerir = t => {
+  if (!usuario) return false;
+  if (isGestao(usuario.nivel)) return true;
+  if (t.loginTecnico && t.loginTecnico === usuario.login) return true;
+  if (t.origem === 'MIGRADO' && (!t.loginTecnico || !t.loginTecnico.trim())) return true;
+  return false;
+};
 const achar = id => termos.find(t=>t.idTermo===id);
 
 /* ─── LOGO ─── */
@@ -64,6 +75,55 @@ function toast(tipo,titulo,texto){
 }
 function msg(el,t,txt){ el.className='msg '+t; el.textContent=txt; el.hidden=!txt; }
 
+/* ─── SEED COM LOGINS REAIS ─── */
+const SEED=[
+['1160487','USUARIO - GPM','GPM','Janaelson','02/06/2026, 16:03:31','voke','janaelson.silva',[['NOTEBOOK THINKPAD E14 GEN6','LENOVO','046428','PE0FDJYV']]],
+['1141851','SUPERVISÃO - ECM','ECM','Janaelson','03/06/2026, 17:17:58','voke','janaelson.silva',[['NOTEBOOK LENOVO E14 RYZEN5-7535U/16GB/256GBSS','LENOVO','046429','PE0FDK38']]],
+['1141851','SUPERVISÃO - ECM','ECM','Janaelson','03/06/2026, 17:20:09','voke','janaelson.silva',[['NOTEBOOK LENOVO E14 RYZEN5-7535U/16GB/256GBSS','LENOVO','046422','PE0FDJY2']]],
+['1141851','SUPERVISÃO - ECM','ECM','Janaelson','03/06/2026, 17:21:02','voke','janaelson.silva',[['NOTEBOOK LENOVO E14 RYZEN5-7535U/16GB/256GBSS','LENOVO','046423','PE0FDK22']]],
+['1121571','ELITÔNIO','TDC-G01','Janaelson','10/06/2026, 15:20:19','voke','janaelson.silva',[['NOTEBOOK E14 RYZEN5-7535U/16GB/256GBSS','LENOVO','046436','PE0FDK3A']]],
+['1121571','SALA DE REUNIÃO','TDC-G01','Janaelson','10/06/2026, 15:21:30','voke','janaelson.silva',[['NOTEBOOK E14 RYZEN5-7535U/16GB/256GBSS','LENOVO','046486','202502087']]],
+['1118299','ECM','ECM','Janaelson','11/06/2026, 14:35:28','voke','janaelson.silva',[['DESKTOP M75S R5-56/16G/W11P','LENOVO','046506','PE0BF32L'],['MONITOR LENOVO 23,8','LENOVO','046418','VAG69387']]],
+['1118299','ECM','ECM','Janaelson','11/06/2026, 14:37:25','voke','janaelson.silva',[['DESKTOP LENOVO M75S R5-56/16G/W11P','LENOVO','046507','PE0BF32K'],['MONITOR LENOVO 23,8','LENOVO','046417','VAG50913']]],
+['1192158','Jessica Silva','SCO','David','15/06/2026, 15:40:23','voke','david.araujo',[['Monitor Dell P2222Ht','DELL','036480','39T-0C8L-A01'],['DELL OPTIPLEX 7040','DELL','042071','78YKLG2']]],
+['1209902','PAULO DE JESUS-GD','DTI','RODRIGO','15/07/2026, 10:01:54','voke','rodrigo.silva',[['Monitor Lenovo Thinkvision S22e-18 FHd','LENOVO','044614','SV729627']]],
+['1206047','Joel Cunha','SSP','Janaelson','15/07/2026, 14:55:25','voke','janaelson.silva',[['DESKTOP M75S GEN2','LENOVO','046876','PE0BE8SB'],['MONITOR 23" E24-40','LENOVO','046853','VAG69346']]],
+['1203125','DGO','DGO','Janaelson','15/07/2026, 15:00:47','voke','janaelson.silva',[['DESKTOP M75q GEN5','LENOVO','046877','PE0DZPZW'],['MONITOR 23" E24-40','LENOVO','046852','VAG69503']]],
+['1190273','JACIARA - PAM','PAM','João Lucas','04/08/2026, 20:04:55','voke','joao.lucas',[['ThinkCentre M70q Gen4 12E4','Lenovo','042033','PE0CYME0']]],
+['1226402','IMOVEIS','IMV','David','05/08/2026, 11:04:51','voke','david.araujo',[['CSAIMVNOT004','LENOVO','037135','PE0CAHJW']]],
+['1226402','IMOVEIS','IMV','David','05/08/2026, 11:06:51','voke','david.araujo',[['NOTEBOOK THINKPAD','LENOVO','037135','PE0CAHJW']]],
+['1226402','IMOVEIS','TEZ','David','06/08/2026, 09:39:31','imv','david.araujo',[['NOTEBOOK LENOVO THINKPAD','LENOVO','037135','PE0CAHJW']]],
+['1236725','DANIEL - PUB','PUB','João Lucas','19/08/2026, 20:03:14','voke','joao.lucas',[['Monitor ThinkVision E24-40','LENOVO','047171','VAG50920'],['Desktop ThinkCentre M75s Gen 2','LENOVO','047170','PE0BE8QQ']]],
+['1253473','ERISNALDO-ZED','ZED','RODRIGO','15/09/2026, 08:14:14','voke','rodrigo.silva',[['NOTEBOOK THINKPAD E14 GEN5','LENOVO','040504','PE0D9Z3X']]],
+['1249044','Ana Luiza','TPP','Janaelson','24/09/2026, 09:11:13','voke','janaelson.silva',[['DESKTOP LENOVO M70s GEN5','LENOVO','033129','BRJ3247MKZ']]],
+['1271225','MAGNO','FRI','João Lucas','27/10/2026, 14:28:04','voke','joao.lucas',[['ThinkCentre neo 50s Gen 3','LENOVO','034016','PE0B4KX'],['Monitor Dell p2222ht','DELL','037687','BR0VW2GPTVB0039T0ALL']]],
+['1286152','RENNAN','RP2','RODRIGO','30/10/2026, 16:34:27','voke','rodrigo.silva',[['NOTEBOOK LENOVO THINKPAD E14 GEN 2','LENOVO','044724','PE09P2MF']]],
+['1268526','TACIANA - CJC','CJC','João Lucas','06/11/2026, 14:45:53','voke','joao.lucas',[['HP EliteBook 640 G10','HP','048137','BRJ5482358']]],
+['1284172','NORMANDO-GUA','GUA','RODRIGO','10/11/2026, 08:20:43','voke','rodrigo.silva',[['NOTEBOOK HP PROBOOK 440 G11 U7','HP','048140','B5AX8LA#AK4'],['MONITOR AOC AGON G4 32 CURVO','AOC','048191','1pq7xa002877']]],
+['1286366','TEZ - Miguel','TEZ','João Lucas','10/11/2026, 10:51:35','imv','joao.lucas',[['Notebook HP ProBook 440 G11','HP','048207','BRJ529VQJ6']]],
+['1292577','JEOVA-GPM','GPM','RODRIGO','13/11/2026, 08:41:28','voke','rodrigo.silva',[['NOTEBOOK HP ELITEBOOK 640 G10','HP','048341','BRJ548239K']]],
+['1294222','IVAN','DTI','CLEISON','16/11/2026, 08:34:04','voke','cleison.lopes',[['NOTEBOOK HP PROBOOK 440 G11 U7','HP','048345','BRJ529VQBX']]],
+['1186371','FRANCISCO','CAX','CLEISON','17/11/2026, 10:13:39','voke','cleison.lopes',[['NOTEBOOK HP ELITEBOOK 640 G10 I5','HP','048378','BRJ54822XP']]],
+['1295183','RODOLFO-CTB','TEZ','RODRIGO','17/11/2026, 14:00:36','voke','rodrigo.silva',[['MONITOR AOC AGON G4 32 CURVO','AOC','048347','1p0Q7XA001678']]],
+['1298221','Vininius','DTI','CLEISON','17/11/2026, 14:50:51','voke','cleison.lopes',[['THINKPAD E14 GEN 2','LENOVO','034139','PE08YCYB']]],
+['1193787','ESTOQUE - ACA','ACA','GUSTHAVO','24/11/2026, 09:59:37','voke','gusthavo.silva',[['NOTEBOOK ELITEBOOK 640 G10','HP','048478','BRJ548236D']]],
+['1193787','ESTOQUE - ACA','ACA','GUSTHAVO','24/11/2026, 10:31:14','voke','gusthavo.silva',[['NOTEBOOK ELITEBOOK G40 G10','HP','048478','BRJ548236D']]],
+['1259473','JONES - BHA','BHA','GUSTHAVO','24/11/2026, 14:31:15','voke','gusthavo.silva',[['NOTEBOOK ELITEBOOK G40 G10','HP','048479','BRJ54823HX']]],
+['1100465','WAGNER - IMP','IMP','GUSTHAVO','24/11/2026, 17:16:57','voke','gusthavo.silva',[['NOTEBOOK ELITEBOOK 640 G10','HP','048482','BRJ5482331']]],
+['1200804','DOUGLAS - IMP','IMP','GUSTHAVO','25/11/2026, 08:30:06','voke','gusthavo.silva',[['NOTEBOOK ELITEBOOK 640 G10','HP','048483','BRJ5482386']]],
+['1152236','SEBASTIÃO - COD','COD','GUSTHAVO','25/11/2026, 10:09:22','voke','gusthavo.silva',[['NOTEBOOK ELITEBOOK G40 G10','HP','048471','BRJ54823G4']]],
+['1294279','Milene','IMV','David','25/11/2026, 17:41:08','imv','david.araujo',[['HP PRO MINI 40C G9','HP','048427','BRJ6113JJ8'],['MONITOR THINKVISION','THINKVISION','048430','J40G02N608A4']]],
+['1294279','Estagiário','IMV','David','25/11/2026, 17:42:46','imv','david.araujo',[['MONITOR THINKVISION','THINKVISION','048429','J40G02N608A42'],['HP PRO MINI 40C G9','HP','048428','BRJ6113JFG']]]
+];
+function brIso(s){ const m=String(s).match(/(\d{2})\/(\d{2})\/(\d{4}),\s*(\d{2}):(\d{2}):(\d{2})/);
+  return m?new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5],+m[6]).toISOString():new Date().toISOString(); }
+function seedTermos(){
+  return SEED.map((r,i)=>({idTermo:'MIG-'+String(i+1).padStart(4,'0'),id:r[0],colaborador:r[1],loja:r[2],
+    tecnico:r[3],loginTecnico:r[6],criadoEm:brIso(r[4]),atualizadoEm:'',editadoPor:'',tipo:r[5],origem:'MIGRADO',
+    equipamentos:r[7].map(e=>({desc:e[0],marca:e[1],inv:e[2],serie:e[3]}))}))
+    .sort((a,b)=>String(b.criadoEm).localeCompare(String(a.criadoEm)));
+}
+
 /* ─── API ─── */
 async function api(action,dados={}){
   const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),30000);
@@ -77,7 +137,6 @@ async function api(action,dados={}){
     throw new Error('Resposta inválida (HTTP '+resp.status+').');
   }
 }
-
 async function testarConexao(){
   const b=$('diagBox'); b.hidden=false; b.innerHTML='<b>Testando…</b>';
   try{
@@ -398,12 +457,13 @@ function renderTabela(){
   if(!l.length){ tb.innerHTML='<tr><td colspan="9"><p class="empty"><i class="fa-solid fa-magnifying-glass"></i>Nenhum termo encontrado.</p></td></tr>'; atualizarBulk(); return; }
   tb.innerHTML=l.map(t=>{
     const g=podeGerir(t), s=selecionados.has(t.idTermo);
+    const migradoSemDono = t.origem === 'MIGRADO' && (!t.loginTecnico || !t.loginTecnico.trim());
     return `<tr class="${s?'sel':''}">
       <td><input type="checkbox" ${s?'checked':''} onchange="marcar('${esc(t.idTermo)}',this.checked)"></td>
       <td class="mono">#${esc(t.id)}</td><td>${esc(t.colaborador)}</td><td><b>${esc(t.loja)}</b></td>
       <td><span class="tag ${t.tipo==='imv'?'t-imv':'t-voke'}">${esc(t.tipo.toUpperCase())}</span>${t.origem==='MIGRADO'?' <span class="tag t-mig">LEGADO</span>':''}</td>
       <td>${t.equipamentos.map(e=>`<span class="chip-inv">${esc(e.inv)}</span>`).join('')}</td>
-      <td><b>${esc(t.tecnico||'—')}</b><br><small style="color:var(--txt-3);font-size:10.5px">${esc(t.loginTecnico||'')}</small></td>
+      <td><b>${esc(t.tecnico||'—')}</b>${migradoSemDono?'<br><small style="color:var(--amber);font-size:10px">sem dono definido</small>':''}<br><small style="color:var(--txt-3);font-size:10.5px">${esc(t.loginTecnico||'')}</small></td>
       <td style="white-space:nowrap">${dh(t.criadoEm)}${t.atualizadoEm?`<span class="edited" title="Editado em ${dh(t.atualizadoEm)}"><i class="fa-solid fa-pen"></i> editado</span>`:''}</td>
       <td><div class="acoes">
         <button class="ib ib-v" title="Detalhes" onclick="abrirDrawer('${esc(t.idTermo)}')"><i class="fa-solid fa-eye"></i></button>
@@ -427,7 +487,7 @@ async function excluirUm(id){ await excluirLote([id]); }
 async function excluirSelecionados(){ await excluirLote([...selecionados]); }
 async function excluirLote(ids){
   ids=ids.filter(id=>{ const t=achar(id); return t&&podeGerir(t); });
-  if(!ids.length){ toast('warn','Sem permissão','Você só pode excluir termos que gerou.'); return; }
+  if(!ids.length){ toast('warn','Sem permissão','Você só pode excluir termos que gerou ou que não têm dono definido.'); return; }
   const removidos=ids.map(achar).filter(Boolean);
   termos=termos.filter(t=>!ids.includes(t.idTermo));
   ids.forEach(i=>selecionados.delete(i));
@@ -458,11 +518,12 @@ async function desfazerExclusao(){
 function abrirDrawer(id){
   const t=achar(id); if(!t){ toast('err','Erro','Termo não encontrado.'); return; }
   const g=podeGerir(t);
+  const migradoSemDono = t.origem === 'MIGRADO' && (!t.loginTecnico || !t.loginTecnico.trim());
   $('drBody').innerHTML=`
     <div class="dr-title"><h4>Chamado #${esc(t.id)}</h4><div><span class="tag ${t.tipo==='imv'?'t-imv':'t-voke'}">${esc(t.tipo.toUpperCase())}</span>${t.origem==='MIGRADO'?' <span class="tag t-mig">LEGADO</span>':''}</div></div>
     <div class="dr-grid"><div><div class="k">Colaborador</div><div class="v">${esc(t.colaborador)}</div></div><div><div class="k">Loja</div><div class="v">${esc(t.loja)}</div></div></div>
     <div class="audit">
-      <div><i class="fa-solid fa-user-plus"></i> <b>Gerado por:</b> ${esc(t.tecnico||'—')} ${t.loginTecnico?`<span style="color:var(--txt-3)">(${esc(t.loginTecnico)})</span>`:''}</div>
+      <div><i class="fa-solid fa-user-plus"></i> <b>Gerado por:</b> ${esc(t.tecnico||'—')} ${t.loginTecnico?`<span style="color:var(--txt-3)">(${esc(t.loginTecnico)})</span>`:''}${migradoSemDono?' <span style="color:var(--amber);font-size:11px">(sem dono — você pode assumir)</span>':''}</div>
       <div><i class="fa-solid fa-calendar-plus"></i> <b>Criado em:</b> ${dh(t.criadoEm)}</div>
       ${t.atualizadoEm?`<div><i class="fa-solid fa-pen"></i> <b>Última edição:</b> ${dh(t.atualizadoEm)}${t.editadoPor?' por '+esc(t.editadoPor):''}</div>`:''}
       <div class="id"><i class="fa-solid fa-fingerprint"></i> ${esc(t.idTermo)}</div>
